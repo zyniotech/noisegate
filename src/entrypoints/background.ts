@@ -327,23 +327,14 @@ async function notifyYouTubeTabs(message: ContentBroadcast): Promise<void> {
   }
 }
 
-async function updateTabBadge(tabId: number, stats: PageStats): Promise<void> {
+async function clearActionBadge(tabId?: number): Promise<void> {
   try {
     const actionApi = browser.action ?? browser.browserAction;
     if (!actionApi) return;
-
-    const flagged = stats.hiddenCount + stats.dimmedCount + stats.labeledCount;
-    if (flagged > 0) {
-      await actionApi.setBadgeText({
-        tabId,
-        text: flagged > 99 ? '99+' : String(flagged),
-      });
-      await actionApi.setBadgeBackgroundColor({
-        tabId,
-        color: stats.hiddenCount > 0 ? '#dc2626' : '#334155',
-      });
-    } else {
+    if (typeof tabId === 'number') {
       await actionApi.setBadgeText({ tabId, text: '' });
+    } else {
+      await actionApi.setBadgeText({ text: '' });
     }
   } catch {
   }
@@ -845,12 +836,13 @@ async function handleGetSnapshot(
 }
 
 async function handleExportData(): Promise<PersonalExportV1> {
-  const [settings, localRules, subscribedLists, channelProfilesMap] = await Promise.all([
-    getSettings(),
-    getLocalRules(),
-    getSubscribedLists(),
-    getChannelProfiles(),
-  ]);
+  const [settings, localRules, subscribedLists, channelProfilesMap] =
+    await Promise.all([
+      getSettings(),
+      getLocalRules(),
+      getSubscribedLists(),
+      getChannelProfiles(),
+    ]);
 
   const manualChannelTopics = Object.values(channelProfilesMap)
     .filter((p) => p.manualTopics && p.manualTopics.length > 0)
@@ -951,6 +943,7 @@ async function handleImportData(
       const raw = obj.settings as Partial<UserSettings>;
       const patch: Partial<UserSettings> = {};
       if (typeof raw.enabled === 'boolean') patch.enabled = raw.enabled;
+      if (raw.theme !== undefined) patch.theme = raw.theme;
       if (raw.disclosureAction !== undefined) patch.disclosureAction = raw.disclosureAction;
       if (typeof raw.propagateChannelDisclosure === 'boolean') {
         patch.propagateChannelDisclosure = raw.propagateChannelDisclosure;
@@ -978,6 +971,12 @@ async function handleImportData(
       }
       if (typeof raw.communitySubmissionRepo === 'string') {
         patch.communitySubmissionRepo = raw.communitySubmissionRepo;
+      }
+      if (typeof raw.hideShorts === 'boolean') {
+        patch.hideShorts = raw.hideShorts;
+      }
+      if (typeof raw.redirectShortsToWatch === 'boolean') {
+        patch.redirectShortsToWatch = raw.redirectShortsToWatch;
       }
       await updateSettings(patch);
     }
@@ -1198,11 +1197,15 @@ async function handleImportData(
 }
 
 export default defineBackground(() => {
+  void clearActionBadge().catch(() => {});
+
   browser.runtime.onInstalled.addListener(() => {
+    void clearActionBadge().catch(() => {});
     void ensureInitialized().catch(() => {});
   });
 
   browser.runtime.onStartup.addListener(() => {
+    void clearActionBadge().catch(() => {});
     void ensureInitialized().catch(() => {});
   });
 
@@ -1256,6 +1259,7 @@ export default defineBackground(() => {
               youtubeCategory: req.youtubeCategory,
               yppSignals: Array.isArray(req.yppSignals) ? req.yppSignals : [],
               monetizationInspected: Boolean(req.monetizationInspected),
+              monetizationDetected: req.monetizationDetected,
               hasPaidPromotion: Boolean(req.hasPaidPromotion),
             });
             if (profile) {
@@ -1292,7 +1296,7 @@ export default defineBackground(() => {
             const tabId = sender.tab?.id;
             if (typeof tabId === 'number') {
               await setTabStats(tabId, req.stats);
-              await updateTabBadge(tabId, req.stats);
+              await clearActionBadge(tabId);
             }
             return { ok: true, data: true };
           }

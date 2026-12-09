@@ -1,4 +1,3 @@
-import { browser } from 'wxt/browser';
 import { getCategoryMeta } from '@/lib/categories';
 import { InPagePopoverManager } from '@/lib/inpage-popover';
 import type {
@@ -15,13 +14,11 @@ import {
   parseYouTubeChannelHref,
   sanitizeHttpUrl,
 } from '@/lib/normalize';
-import { createPhosphorSvg, type InPageIconName } from '@/lib/phosphor-svg';
+import { createPhosphorSvg } from '@/lib/phosphor-svg';
 import {
   formatMonetizationSummary,
   hasObservedYppSignals,
-  normalizeYppSignal,
   TOPICS,
-  YPP_SIGNAL_LABELS,
 } from '@/lib/taxonomy';
 import type {
   ChannelRef,
@@ -46,128 +43,305 @@ const CARD_SELECTOR = [
 
 const STYLE_ELEMENT_ID = 'noisegate-inpage-style';
 
-const YPP_PRIORITY: Record<YppSignalId, number> = {
-  'ypp-memberships': 0,
-  'ypp-super-thanks': 1,
-  'ypp-super-chat': 2,
-  'ypp-shopping': 3,
-  'ypp-partner': 4,
-};
-
 const INPAGE_CSS = `
   .ng-signal-line,
   .ng-watch-bar,
   .ng-channel-bar,
-  .ng-watch-inline-trigger {
-    --ng-surface: #f8fafc;
-    --ng-surface-subtle: #eef2f6;
-    --ng-border: rgba(15, 23, 42, 0.14);
-    --ng-border-strong: rgba(15, 23, 42, 0.25);
+  .ng-yt-menu-item {
+    --ng-surface: #ffffff;
+    --ng-surface-subtle: #f5f5f7;
+    --ng-bar-bg: rgba(255, 255, 255, 0.88);
+    --ng-border: rgba(0, 0, 0, 0.09);
+    --ng-border-strong: rgba(0, 0, 0, 0.18);
     --ng-top-highlight: rgba(255, 255, 255, 0.9);
-    --ng-fg: #0f172a;
-    --ng-fg-muted: #475569;
-    --ng-fg-dim: #526075;
+    --ng-fg: #1d1d1f;
+    --ng-fg-muted: #6e6e73;
+    --ng-fg-dim: #86868b;
     --ng-btn-bg: #ffffff;
-    --ng-btn-bg-hover: #e2e8f0;
-    --ng-btn-border: rgba(15, 23, 42, 0.22);
-    --ng-btn-fg: #0f172a;
-    --ng-focus-ring: rgba(15, 23, 42, 0.65);
-    --ng-positive: #065f46;
-    --ng-positive-bg: rgba(4, 120, 87, 0.09);
-    --ng-positive-border: rgba(4, 120, 87, 0.28);
-    --ng-icon-color: color-mix(in srgb, var(--ng-accent, #475569) 76%, #0f172a);
-    --ng-shadow: 0 1px 3px rgba(15, 23, 42, 0.07);
+    --ng-btn-bg-hover: #f5f5f7;
+    --ng-btn-border: rgba(0, 0, 0, 0.12);
+    --ng-btn-fg: #1d1d1f;
+    --ng-ctrl-bg: rgba(0, 0, 0, 0.055);
+    --ng-ctrl-bg-hover: rgba(0, 0, 0, 0.095);
+    --ng-ctrl-fg: #1d1d1f;
+    --ng-menu-fg: #0f0f0f;
+    --ng-menu-fg-muted: #606060;
+    --ng-menu-hover: rgba(0, 0, 0, 0.05);
+    --ng-menu-sep: rgba(0, 0, 0, 0.1);
+    --ng-focus-ring: #0071e3;
+    --ng-positive: #15803d;
+    --ng-positive-bg: rgba(21, 128, 61, 0.09);
+    --ng-positive-border: rgba(21, 128, 61, 0.24);
+    --ng-muted-bg: #f5f5f7;
+    --ng-muted-border: rgba(0, 0, 0, 0.09);
+    --ng-icon-color: color-mix(in srgb, var(--ng-accent, #6e6e73) 82%, #1d1d1f);
+    --ng-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
   }
 
   html[dark] .ng-signal-line,
   html[dark] .ng-watch-bar,
   html[dark] .ng-channel-bar,
-  html[dark] .ng-watch-inline-trigger,
+  html[dark] .ng-yt-menu-item,
   ytd-app[dark] .ng-signal-line,
   ytd-app[dark] .ng-watch-bar,
   ytd-app[dark] .ng-channel-bar,
-  ytd-app[dark] .ng-watch-inline-trigger,
+  ytd-app[dark] .ng-yt-menu-item,
   ytm-app[dark] .ng-signal-line,
   ytm-app[dark] .ng-watch-bar,
   ytm-app[dark] .ng-channel-bar,
-  ytm-app[dark] .ng-watch-inline-trigger,
+  ytm-app[dark] .ng-yt-menu-item,
   body[dark] .ng-signal-line,
   body[dark] .ng-watch-bar,
   body[dark] .ng-channel-bar,
-  body[dark] .ng-watch-inline-trigger,
+  body[dark] .ng-yt-menu-item,
   [dark] .ng-signal-line,
   [dark] .ng-watch-bar,
   [dark] .ng-channel-bar,
-  [dark] .ng-watch-inline-trigger,
+  [dark] .ng-yt-menu-item,
   html[data-ng-theme="dark"] .ng-signal-line,
   html[data-ng-theme="dark"] .ng-watch-bar,
   html[data-ng-theme="dark"] .ng-channel-bar,
-  html[data-ng-theme="dark"] .ng-watch-inline-trigger {
-    --ng-surface: #141821;
+  html[data-ng-theme="dark"] .ng-yt-menu-item {
+    --ng-surface: #1c1c1e;
     --ng-surface-subtle: rgba(255, 255, 255, 0.06);
-    --ng-border: rgba(255, 255, 255, 0.14);
-    --ng-border-strong: rgba(255, 255, 255, 0.24);
-    --ng-top-highlight: rgba(255, 255, 255, 0.08);
-    --ng-fg: #f3f4f6;
-    --ng-fg-muted: #b6c2d2;
-    --ng-fg-dim: #9aa7b8;
-    --ng-btn-bg: #1e2532;
-    --ng-btn-bg-hover: #283142;
-    --ng-btn-border: rgba(255, 255, 255, 0.20);
-    --ng-btn-fg: #f8fafc;
-    --ng-focus-ring: rgba(248, 250, 252, 0.72);
-    --ng-positive: #34d399;
-    --ng-positive-bg: rgba(16, 185, 129, 0.14);
-    --ng-positive-border: rgba(52, 211, 153, 0.30);
-    --ng-icon-color: color-mix(in srgb, var(--ng-accent, #94a3b8) 88%, #ffffff);
-    --ng-shadow: 0 2px 6px rgba(0, 0, 0, 0.32);
+    --ng-bar-bg: rgba(28, 28, 30, 0.86);
+    --ng-border: rgba(255, 255, 255, 0.12);
+    --ng-border-strong: rgba(255, 255, 255, 0.22);
+    --ng-top-highlight: rgba(255, 255, 255, 0.07);
+    --ng-fg: #f5f5f7;
+    --ng-fg-muted: #a1a1a6;
+    --ng-fg-dim: #8e8e93;
+    --ng-btn-bg: #2c2c2e;
+    --ng-btn-bg-hover: #3a3a3c;
+    --ng-btn-border: rgba(255, 255, 255, 0.16);
+    --ng-btn-fg: #f5f5f7;
+    --ng-ctrl-bg: rgba(255, 255, 255, 0.1);
+    --ng-ctrl-bg-hover: rgba(255, 255, 255, 0.16);
+    --ng-ctrl-fg: #f5f5f7;
+    --ng-menu-fg: #f1f1f1;
+    --ng-menu-fg-muted: #aaaaaa;
+    --ng-menu-hover: rgba(255, 255, 255, 0.1);
+    --ng-menu-sep: rgba(255, 255, 255, 0.12);
+    --ng-focus-ring: #0a84ff;
+    --ng-positive: #30d158;
+    --ng-positive-bg: rgba(48, 209, 88, 0.14);
+    --ng-positive-border: rgba(48, 209, 88, 0.28);
+    --ng-muted-bg: rgba(255, 255, 255, 0.06);
+    --ng-muted-border: rgba(255, 255, 255, 0.12);
+    --ng-icon-color: color-mix(in srgb, var(--ng-accent, #a1a1a6) 88%, #ffffff);
+    --ng-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
   }
 
-  @media (prefers-color-scheme: dark) {
-    html:not([light]):not([data-ng-theme="light"]):not(:has(ytd-app:not([dark]))) .ng-signal-line,
-    html:not([light]):not([data-ng-theme="light"]):not(:has(ytd-app:not([dark]))) .ng-watch-bar,
-    html:not([light]):not([data-ng-theme="light"]):not(:has(ytd-app:not([dark]))) .ng-channel-bar,
-    html:not([light]):not([data-ng-theme="light"]):not(:has(ytd-app:not([dark]))) .ng-watch-inline-trigger {
-      --ng-surface: #141821;
-      --ng-surface-subtle: rgba(255, 255, 255, 0.06);
-      --ng-border: rgba(255, 255, 255, 0.14);
-      --ng-border-strong: rgba(255, 255, 255, 0.24);
-      --ng-top-highlight: rgba(255, 255, 255, 0.08);
-      --ng-fg: #f3f4f6;
-      --ng-fg-muted: #b6c2d2;
-      --ng-fg-dim: #9aa7b8;
-      --ng-btn-bg: #1e2532;
-      --ng-btn-bg-hover: #283142;
-      --ng-btn-border: rgba(255, 255, 255, 0.20);
-      --ng-btn-fg: #f8fafc;
-      --ng-focus-ring: rgba(248, 250, 252, 0.72);
-      --ng-positive: #34d399;
-      --ng-positive-bg: rgba(16, 185, 129, 0.14);
-      --ng-positive-border: rgba(52, 211, 153, 0.30);
-      --ng-icon-color: color-mix(in srgb, var(--ng-accent, #94a3b8) 88%, #ffffff);
-      --ng-shadow: 0 2px 6px rgba(0, 0, 0, 0.32);
-    }
+  html[data-ng-theme="light"] .ng-signal-line,
+  html[data-ng-theme="light"] .ng-watch-bar,
+  html[data-ng-theme="light"] .ng-channel-bar,
+  html[data-ng-theme="light"] .ng-yt-menu-item {
+    --ng-surface: #ffffff;
+    --ng-surface-subtle: #f5f5f7;
+    --ng-bar-bg: rgba(255, 255, 255, 0.88);
+    --ng-border: rgba(0, 0, 0, 0.09);
+    --ng-border-strong: rgba(0, 0, 0, 0.18);
+    --ng-top-highlight: rgba(255, 255, 255, 0.9);
+    --ng-fg: #1d1d1f;
+    --ng-fg-muted: #6e6e73;
+    --ng-fg-dim: #86868b;
+    --ng-btn-bg: #ffffff;
+    --ng-btn-bg-hover: #f5f5f7;
+    --ng-btn-border: rgba(0, 0, 0, 0.12);
+    --ng-btn-fg: #1d1d1f;
+    --ng-ctrl-bg: rgba(0, 0, 0, 0.055);
+    --ng-ctrl-bg-hover: rgba(0, 0, 0, 0.095);
+    --ng-ctrl-fg: #1d1d1f;
+    --ng-menu-fg: #0f0f0f;
+    --ng-menu-fg-muted: #606060;
+    --ng-menu-hover: rgba(0, 0, 0, 0.05);
+    --ng-menu-sep: rgba(0, 0, 0, 0.1);
+    --ng-focus-ring: #0071e3;
+    --ng-positive: #15803d;
+    --ng-positive-bg: rgba(21, 128, 61, 0.09);
+    --ng-positive-border: rgba(21, 128, 61, 0.24);
+    --ng-muted-bg: #f5f5f7;
+    --ng-muted-border: rgba(0, 0, 0, 0.09);
+    --ng-icon-color: color-mix(in srgb, var(--ng-accent, #6e6e73) 82%, #1d1d1f);
+    --ng-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
   }
 
   [data-ng-card="1"] {
     position: relative;
   }
 
-  [data-ng-state="label"],
-  [data-ng-state="dim"] {
-    box-shadow: inset 2px 0 0 var(--ng-accent, #d97706) !important;
-    padding-left: 8px !important;
-    box-sizing: border-box;
+  [data-ng-state="dim"] ytd-thumbnail,
+  [data-ng-state="dim"] yt-thumbnail-view-model,
+  [data-ng-state="dim"] #thumbnail,
+  [data-ng-state="dim"] yt-decorated-avatar-view-model,
+  [data-ng-state="dim"] yt-avatar-shape,
+  [data-ng-state="dim"] #avatar,
+  [data-ng-state="dim"] #avatar-link,
+  [data-ng-state="dim"] #avatar-container,
+  [data-ng-state="dim"] #channel-thumbnail,
+  [data-ng-state="dim"] #avatar-section,
+  [data-ng-state="dim"] .yt-lockup-metadata-view-model__avatar,
+  [data-ng-state="dim"] .ytLockupMetadataViewModelAvatar,
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"] ytd-thumbnail,
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"] yt-thumbnail-view-model,
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"] #thumbnail,
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"] yt-decorated-avatar-view-model,
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"] yt-avatar-shape,
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"] #avatar,
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"] #avatar-link,
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"] #avatar-container,
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"] #channel-thumbnail,
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"] #avatar-section,
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"] .yt-lockup-metadata-view-model__avatar,
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"] .ytLockupMetadataViewModelAvatar {
+    opacity: 0.38;
+    filter: saturate(0.45);
+    transition: opacity 160ms ease, filter 160ms ease;
   }
 
-  [data-ng-state="dim"] {
-    opacity: 0.42;
-    transition: opacity 150ms cubic-bezier(0.23, 1, 0.32, 1);
+  [data-ng-state="dim"] #video-title,
+  [data-ng-state="dim"] a#video-title-link,
+  [data-ng-state="dim"] yt-formatted-string#video-title,
+  [data-ng-state="dim"] #metadata-line,
+  [data-ng-state="dim"] .yt-lockup-metadata-view-model__title,
+  [data-ng-state="dim"] .yt-lockup-metadata-view-model-wiz__title,
+  [data-ng-state="dim"] .yt-lockup-metadata-view-model__heading-reset,
+  [data-ng-state="dim"] .yt-lockup-metadata-view-model-wiz__heading-reset,
+  [data-ng-state="dim"] yt-lockup-metadata-view-model h3,
+  [data-ng-state="dim"] yt-lockup-metadata-view-model a[class*="title" i],
+  [data-ng-state="dim"] [class*="LockupMetadataViewModelTitle" i],
+  [data-ng-state="dim"] [class*="LockupMetadataViewModelHeadingReset" i],
+  [data-ng-state="dim"] yt-content-metadata-view-model:not(:has(> .ng-signal-line)),
+  [data-ng-state="dim"] yt-content-metadata-view-model:has(> .ng-signal-line) > :not(.ng-signal-line),
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"] #video-title,
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"] a#video-title-link,
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"] yt-formatted-string#video-title,
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"] #metadata-line,
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"] .yt-lockup-metadata-view-model__title,
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"] .yt-lockup-metadata-view-model-wiz__title,
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"] .yt-lockup-metadata-view-model__heading-reset,
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"] .yt-lockup-metadata-view-model-wiz__heading-reset,
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"] yt-lockup-metadata-view-model h3,
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"] yt-lockup-metadata-view-model a[class*="title" i],
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"] [class*="LockupMetadataViewModelTitle" i],
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"] [class*="LockupMetadataViewModelHeadingReset" i],
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"] yt-content-metadata-view-model:not(:has(> .ng-signal-line)),
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"] yt-content-metadata-view-model:has(> .ng-signal-line) > :not(.ng-signal-line) {
+    opacity: 0.52;
+    transition: opacity 160ms ease;
   }
 
-  [data-ng-state="dim"]:hover,
-  [data-ng-state="dim"]:focus-within {
-    opacity: 0.96;
+  [data-ng-state="dim"]:hover ytd-thumbnail,
+  [data-ng-state="dim"]:hover yt-thumbnail-view-model,
+  [data-ng-state="dim"]:hover #thumbnail,
+  [data-ng-state="dim"]:hover yt-decorated-avatar-view-model,
+  [data-ng-state="dim"]:hover yt-avatar-shape,
+  [data-ng-state="dim"]:hover #avatar,
+  [data-ng-state="dim"]:hover #avatar-link,
+  [data-ng-state="dim"]:hover #avatar-container,
+  [data-ng-state="dim"]:hover #channel-thumbnail,
+  [data-ng-state="dim"]:hover #avatar-section,
+  [data-ng-state="dim"]:hover .yt-lockup-metadata-view-model__avatar,
+  [data-ng-state="dim"]:hover .ytLockupMetadataViewModelAvatar,
+  [data-ng-state="dim"]:focus-within ytd-thumbnail,
+  [data-ng-state="dim"]:focus-within yt-thumbnail-view-model,
+  [data-ng-state="dim"]:focus-within #thumbnail,
+  [data-ng-state="dim"]:focus-within yt-decorated-avatar-view-model,
+  [data-ng-state="dim"]:focus-within yt-avatar-shape,
+  [data-ng-state="dim"]:focus-within #avatar,
+  [data-ng-state="dim"]:focus-within #avatar-link,
+  [data-ng-state="dim"]:focus-within #avatar-container,
+  [data-ng-state="dim"]:focus-within #channel-thumbnail,
+  [data-ng-state="dim"]:focus-within #avatar-section,
+  [data-ng-state="dim"]:focus-within .yt-lockup-metadata-view-model__avatar,
+  [data-ng-state="dim"]:focus-within .ytLockupMetadataViewModelAvatar,
+  [data-ng-state="dim"]:hover #video-title,
+  [data-ng-state="dim"]:hover a#video-title-link,
+  [data-ng-state="dim"]:hover yt-formatted-string#video-title,
+  [data-ng-state="dim"]:hover #metadata-line,
+  [data-ng-state="dim"]:hover .yt-lockup-metadata-view-model__title,
+  [data-ng-state="dim"]:hover .yt-lockup-metadata-view-model-wiz__title,
+  [data-ng-state="dim"]:hover .yt-lockup-metadata-view-model__heading-reset,
+  [data-ng-state="dim"]:hover .yt-lockup-metadata-view-model-wiz__heading-reset,
+  [data-ng-state="dim"]:hover yt-lockup-metadata-view-model h3,
+  [data-ng-state="dim"]:hover yt-lockup-metadata-view-model a[class*="title" i],
+  [data-ng-state="dim"]:hover [class*="LockupMetadataViewModelTitle" i],
+  [data-ng-state="dim"]:hover [class*="LockupMetadataViewModelHeadingReset" i],
+  [data-ng-state="dim"]:hover yt-content-metadata-view-model:not(:has(> .ng-signal-line)),
+  [data-ng-state="dim"]:hover yt-content-metadata-view-model:has(> .ng-signal-line) > :not(.ng-signal-line),
+  [data-ng-state="dim"]:focus-within #video-title,
+  [data-ng-state="dim"]:focus-within a#video-title-link,
+  [data-ng-state="dim"]:focus-within yt-formatted-string#video-title,
+  [data-ng-state="dim"]:focus-within #metadata-line,
+  [data-ng-state="dim"]:focus-within .yt-lockup-metadata-view-model__title,
+  [data-ng-state="dim"]:focus-within .yt-lockup-metadata-view-model-wiz__title,
+  [data-ng-state="dim"]:focus-within .yt-lockup-metadata-view-model__heading-reset,
+  [data-ng-state="dim"]:focus-within .yt-lockup-metadata-view-model-wiz__heading-reset,
+  [data-ng-state="dim"]:focus-within yt-lockup-metadata-view-model h3,
+  [data-ng-state="dim"]:focus-within yt-lockup-metadata-view-model a[class*="title" i],
+  [data-ng-state="dim"]:focus-within [class*="LockupMetadataViewModelTitle" i],
+  [data-ng-state="dim"]:focus-within [class*="LockupMetadataViewModelHeadingReset" i],
+  [data-ng-state="dim"]:focus-within yt-content-metadata-view-model:not(:has(> .ng-signal-line)),
+  [data-ng-state="dim"]:focus-within yt-content-metadata-view-model:has(> .ng-signal-line) > :not(.ng-signal-line),
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"]:hover ytd-thumbnail,
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"]:hover yt-thumbnail-view-model,
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"]:hover #thumbnail,
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"]:hover yt-decorated-avatar-view-model,
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"]:hover yt-avatar-shape,
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"]:hover #avatar,
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"]:hover #avatar-link,
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"]:hover #avatar-container,
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"]:hover #channel-thumbnail,
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"]:hover #avatar-section,
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"]:hover .yt-lockup-metadata-view-model__avatar,
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"]:hover .ytLockupMetadataViewModelAvatar,
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"]:focus-within ytd-thumbnail,
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"]:focus-within yt-thumbnail-view-model,
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"]:focus-within #thumbnail,
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"]:focus-within yt-decorated-avatar-view-model,
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"]:focus-within yt-avatar-shape,
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"]:focus-within #avatar,
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"]:focus-within #avatar-link,
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"]:focus-within #avatar-container,
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"]:focus-within #channel-thumbnail,
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"]:focus-within #avatar-section,
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"]:focus-within .yt-lockup-metadata-view-model__avatar,
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"]:focus-within .ytLockupMetadataViewModelAvatar,
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"]:hover #video-title,
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"]:hover a#video-title-link,
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"]:hover yt-formatted-string#video-title,
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"]:hover #metadata-line,
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"]:hover .yt-lockup-metadata-view-model__title,
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"]:hover .yt-lockup-metadata-view-model-wiz__title,
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"]:hover .yt-lockup-metadata-view-model__heading-reset,
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"]:hover .yt-lockup-metadata-view-model-wiz__heading-reset,
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"]:hover yt-lockup-metadata-view-model h3,
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"]:hover yt-lockup-metadata-view-model a[class*="title" i],
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"]:hover [class*="LockupMetadataViewModelTitle" i],
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"]:hover [class*="LockupMetadataViewModelHeadingReset" i],
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"]:hover yt-content-metadata-view-model:not(:has(> .ng-signal-line)),
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"]:hover yt-content-metadata-view-model:has(> .ng-signal-line) > :not(.ng-signal-line),
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"]:focus-within #video-title,
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"]:focus-within a#video-title-link,
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"]:focus-within yt-formatted-string#video-title,
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"]:focus-within #metadata-line,
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"]:focus-within .yt-lockup-metadata-view-model__title,
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"]:focus-within .yt-lockup-metadata-view-model-wiz__title,
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"]:focus-within .yt-lockup-metadata-view-model__heading-reset,
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"]:focus-within .yt-lockup-metadata-view-model-wiz__heading-reset,
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"]:focus-within yt-lockup-metadata-view-model h3,
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"]:focus-within yt-lockup-metadata-view-model a[class*="title" i],
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"]:focus-within [class*="LockupMetadataViewModelTitle" i],
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"]:focus-within [class*="LockupMetadataViewModelHeadingReset" i],
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"]:focus-within yt-content-metadata-view-model:not(:has(> .ng-signal-line)),
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"]:focus-within yt-content-metadata-view-model:has(> .ng-signal-line) > :not(.ng-signal-line) {
+    opacity: 1;
+    filter: none;
+  }
+
+  [data-ng-state="dim"] .ng-signal-line,
+  html[data-ng-reveal-hidden="1"] [data-ng-state="hide"] .ng-signal-line {
+    opacity: 1;
   }
 
   [data-ng-state="hide"] {
@@ -176,55 +350,118 @@ const INPAGE_CSS = `
 
   html[data-ng-reveal-hidden="1"] [data-ng-state="hide"] {
     display: revert !important;
-    opacity: 0.48;
-    box-shadow: inset 2px 0 0 var(--ng-accent, #ef4444) !important;
-    padding-left: 8px !important;
-    box-sizing: border-box;
   }
 
   @media (prefers-reduced-motion: reduce) {
-    [data-ng-state="dim"],
-    .ng-card-trigger,
-    .ng-watch-action-btn,
-    .ng-watch-inline-trigger {
+    [data-ng-state="dim"] ytd-thumbnail,
+    [data-ng-state="dim"] yt-thumbnail-view-model,
+    [data-ng-state="dim"] #thumbnail,
+    [data-ng-state="dim"] yt-decorated-avatar-view-model,
+    [data-ng-state="dim"] yt-avatar-shape,
+    [data-ng-state="dim"] #avatar,
+    [data-ng-state="dim"] #avatar-link,
+    [data-ng-state="dim"] #avatar-container,
+    [data-ng-state="dim"] #channel-thumbnail,
+    [data-ng-state="dim"] #avatar-section,
+    [data-ng-state="dim"] .yt-lockup-metadata-view-model__avatar,
+    [data-ng-state="dim"] .ytLockupMetadataViewModelAvatar,
+    [data-ng-state="dim"] #video-title,
+    [data-ng-state="dim"] a#video-title-link,
+    [data-ng-state="dim"] yt-formatted-string#video-title,
+    [data-ng-state="dim"] #metadata-line,
+    [data-ng-state="dim"] .yt-lockup-metadata-view-model__title,
+    [data-ng-state="dim"] .yt-lockup-metadata-view-model-wiz__title,
+    [data-ng-state="dim"] .yt-lockup-metadata-view-model__heading-reset,
+    [data-ng-state="dim"] .yt-lockup-metadata-view-model-wiz__heading-reset,
+    [data-ng-state="dim"] yt-lockup-metadata-view-model h3,
+    [data-ng-state="dim"] yt-lockup-metadata-view-model a[class*="title" i],
+    [data-ng-state="dim"] [class*="LockupMetadataViewModelTitle" i],
+    [data-ng-state="dim"] [class*="LockupMetadataViewModelHeadingReset" i],
+    [data-ng-state="dim"] yt-content-metadata-view-model:not(:has(> .ng-signal-line)),
+    [data-ng-state="dim"] yt-content-metadata-view-model:has(> .ng-signal-line) > :not(.ng-signal-line),
+    html[data-ng-reveal-hidden="1"] [data-ng-state="hide"] ytd-thumbnail,
+    html[data-ng-reveal-hidden="1"] [data-ng-state="hide"] yt-thumbnail-view-model,
+    html[data-ng-reveal-hidden="1"] [data-ng-state="hide"] #thumbnail,
+    html[data-ng-reveal-hidden="1"] [data-ng-state="hide"] yt-decorated-avatar-view-model,
+    html[data-ng-reveal-hidden="1"] [data-ng-state="hide"] yt-avatar-shape,
+    html[data-ng-reveal-hidden="1"] [data-ng-state="hide"] #avatar,
+    html[data-ng-reveal-hidden="1"] [data-ng-state="hide"] #avatar-link,
+    html[data-ng-reveal-hidden="1"] [data-ng-state="hide"] #avatar-container,
+    html[data-ng-reveal-hidden="1"] [data-ng-state="hide"] #channel-thumbnail,
+    html[data-ng-reveal-hidden="1"] [data-ng-state="hide"] #avatar-section,
+    html[data-ng-reveal-hidden="1"] [data-ng-state="hide"] .yt-lockup-metadata-view-model__avatar,
+    html[data-ng-reveal-hidden="1"] [data-ng-state="hide"] .ytLockupMetadataViewModelAvatar,
+    html[data-ng-reveal-hidden="1"] [data-ng-state="hide"] #video-title,
+    html[data-ng-reveal-hidden="1"] [data-ng-state="hide"] a#video-title-link,
+    html[data-ng-reveal-hidden="1"] [data-ng-state="hide"] yt-formatted-string#video-title,
+    html[data-ng-reveal-hidden="1"] [data-ng-state="hide"] #metadata-line,
+    html[data-ng-reveal-hidden="1"] [data-ng-state="hide"] .yt-lockup-metadata-view-model__title,
+    html[data-ng-reveal-hidden="1"] [data-ng-state="hide"] .yt-lockup-metadata-view-model-wiz__title,
+    html[data-ng-reveal-hidden="1"] [data-ng-state="hide"] .yt-lockup-metadata-view-model__heading-reset,
+    html[data-ng-reveal-hidden="1"] [data-ng-state="hide"] .yt-lockup-metadata-view-model-wiz__heading-reset,
+    html[data-ng-reveal-hidden="1"] [data-ng-state="hide"] yt-lockup-metadata-view-model h3,
+    html[data-ng-reveal-hidden="1"] [data-ng-state="hide"] yt-lockup-metadata-view-model a[class*="title" i],
+    html[data-ng-reveal-hidden="1"] [data-ng-state="hide"] [class*="LockupMetadataViewModelTitle" i],
+    html[data-ng-reveal-hidden="1"] [data-ng-state="hide"] [class*="LockupMetadataViewModelHeadingReset" i],
+    html[data-ng-reveal-hidden="1"] [data-ng-state="hide"] yt-content-metadata-view-model:not(:has(> .ng-signal-line)),
+    html[data-ng-reveal-hidden="1"] [data-ng-state="hide"] yt-content-metadata-view-model:has(> .ng-signal-line) > :not(.ng-signal-line),
+    .ng-signal-line,
+    .ng-yt-menu-item,
+    .ng-watch-action-btn {
       transition: none !important;
     }
   }
 
   @media (prefers-reduced-transparency: reduce) {
-    .ng-card-trigger {
-      background: #0f1218 !important;
+    .ng-signal-line,
+    .ng-watch-bar,
+    .ng-channel-bar {
+      background: var(--ng-surface) !important;
       backdrop-filter: none !important;
       -webkit-backdrop-filter: none !important;
     }
   }
 
   .ng-signal-line {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    margin-top: 4px;
-    padding: 2px 6px 2px 7px;
-    border-left: 2px solid var(--ng-accent, #d97706);
-    border-radius: 0 4px 4px 0;
-    background: var(--ng-surface-subtle);
-    font-family: Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
-    font-size: 12px;
-    line-height: 1.35;
-    min-height: 18px;
-    font-weight: 500;
-    color: var(--ng-fg-muted);
-    max-width: 100%;
-    overflow: hidden;
-    box-sizing: border-box;
-  }
-
-  .ng-signal-line .ng-signal-icon {
-    flex-shrink: 0;
-    color: var(--ng-accent, #d97706);
-    color: var(--ng-icon-color, var(--ng-accent, #d97706));
     display: inline-flex;
     align-items: center;
+    align-self: flex-start;
+    gap: 7px;
+    width: fit-content;
+    max-width: 100%;
+    height: 24px;
+    margin-top: 6px;
+    padding: 3px 9px 3px 8px;
+    border: 1px solid var(--ng-border);
+    border-radius: 9px;
+    background: var(--ng-bar-bg);
+    backdrop-filter: blur(12px) saturate(135%);
+    -webkit-backdrop-filter: blur(12px) saturate(135%);
+    box-shadow: inset 0 1px 0 var(--ng-top-highlight), var(--ng-shadow);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    font-size: 11.5px;
+    line-height: 1.25;
+    font-weight: 500;
+    color: var(--ng-fg-muted);
+    overflow: hidden;
+    box-sizing: border-box;
+    opacity: 1;
+    cursor: pointer;
+    transition: background-color 120ms cubic-bezier(0.23, 1, 0.32, 1), border-color 120ms cubic-bezier(0.23, 1, 0.32, 1), transform 90ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+
+  .ng-signal-line:hover {
+    background: var(--ng-ctrl-bg-hover);
+    border-color: var(--ng-border-strong);
+  }
+
+  .ng-signal-line:active {
+    transform: scale(0.98);
+  }
+
+  .ng-signal-line:focus-visible {
+    outline: 2px solid var(--ng-focus-ring);
+    outline-offset: 1px;
   }
 
   .ng-signal-line .ng-signal-label {
@@ -235,9 +472,10 @@ const INPAGE_CSS = `
     text-overflow: ellipsis;
   }
 
-  .ng-signal-line .ng-signal-sep {
-    color: var(--ng-fg-dim);
-    opacity: 0.72;
+  .ng-signal-line .ng-signal-divider {
+    width: 1px;
+    height: 11px;
+    background: var(--ng-border);
     flex-shrink: 0;
   }
 
@@ -257,7 +495,7 @@ const INPAGE_CSS = `
     align-items: center;
     opacity: 0.9;
     text-decoration: none;
-    margin-left: 2px;
+    margin-left: 1px;
     border-radius: 3px;
   }
 
@@ -271,65 +509,103 @@ const INPAGE_CSS = `
     outline-offset: 1px;
   }
 
-  .ng-card-trigger {
-    position: absolute;
-    top: 8px;
-    left: 8px;
-    z-index: 25;
-    width: 26px;
-    height: 26px;
-    border-radius: 6px;
-    border: 1px solid rgba(255, 255, 255, 0.22);
-    background: rgba(12, 15, 22, 0.84);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 2px 8px rgba(0, 0, 0, 0.42);
-    color: #f1f5f9;
+  .ng-yt-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    width: 100%;
+    height: 36px;
+    min-height: 36px;
+    margin: 4px 0 0;
+    padding: 0 16px;
+    border: 0;
+    border-top: 1px solid var(--ng-menu-sep);
+    border-radius: 0;
+    background: transparent;
+    color: var(--ng-menu-fg);
+    font-family: "Roboto", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 20px;
+    text-align: left;
+    white-space: nowrap;
+    cursor: pointer;
+    box-sizing: border-box;
+    transition: background-color 90ms ease;
+  }
+
+  .ng-yt-menu-item:hover,
+  .ng-yt-menu-item:focus-visible {
+    background: var(--ng-menu-hover);
+    outline: none;
+  }
+
+  .ng-yt-menu-item:focus-visible {
+    box-shadow: inset 2px 0 0 var(--ng-focus-ring);
+  }
+
+  .ng-yt-menu-icon {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    cursor: pointer;
-    opacity: 0;
-    pointer-events: auto;
-    backdrop-filter: blur(8px) saturate(130%);
-    -webkit-backdrop-filter: blur(8px) saturate(130%);
-    transition: opacity 120ms cubic-bezier(0.23, 1, 0.32, 1), background-color 110ms ease, border-color 110ms ease, transform 90ms cubic-bezier(0.23, 1, 0.32, 1);
-    padding: 0;
+    flex-shrink: 0;
+    width: 24px;
+    height: 24px;
+    color: var(--ng-menu-fg);
   }
 
-  [data-ng-card="1"]:hover > .ng-card-trigger,
-  [data-ng-card="1"]:focus-within > .ng-card-trigger,
-  .ng-card-trigger:focus-visible {
-    opacity: 1;
+  yt-sheet-view-model:has(.ng-yt-menu-item) {
+    max-height: min(520px, 85vh) !important;
+    min-width: 216px;
   }
 
-  [data-ng-has-signal="1"] > .ng-card-trigger {
-    opacity: 0.9;
-    border-color: var(--ng-accent, #94a3b8);
-    box-shadow:
-      inset 2px 0 0 var(--ng-accent, #94a3b8),
-      inset 0 1px 0 rgba(255, 255, 255, 0.14),
-      0 2px 8px rgba(0, 0, 0, 0.45);
-    color: #f8fafc;
+  .ng-yt-menu-item[data-ng-active="1"] .ng-yt-menu-icon {
+    color: var(--ng-icon-color, var(--ng-menu-fg));
   }
 
-  [data-ng-has-signal="1"]:hover > .ng-card-trigger {
-    opacity: 1;
+  .ng-yt-menu-text {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    flex: 1;
+    overflow: hidden;
+    white-space: nowrap;
   }
 
-  .ng-card-trigger:hover {
-    background: rgba(15, 19, 28, 0.96);
-    color: #ffffff;
+  .ng-yt-menu-title {
+    font-weight: 500;
+    color: var(--ng-menu-fg);
+    flex-shrink: 0;
   }
 
-  .ng-card-trigger:active {
-    transform: scale(0.94);
+  .ng-yt-menu-sub {
+    color: var(--ng-menu-fg-muted);
+    font-size: 13px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
   }
 
-  .ng-card-trigger:focus-visible {
-    outline: 2px solid #f8fafc;
-    outline-offset: 2px;
-  }
-
-  html[data-ng-hide-triggers="1"] .ng-card-trigger {
+  html[data-ng-hide-shorts="1"] ytd-rich-shelf-renderer[is-shorts],
+  html[data-ng-hide-shorts="1"] ytd-reel-shelf-renderer,
+  html[data-ng-hide-shorts="1"] grid-shelf-view-model:has(ytm-shorts-lockup-view-model, ytd-reel-item-renderer, a[href^="/shorts/"], a[href^="https://www.youtube.com/shorts/"], a[href^="https://m.youtube.com/shorts/"]),
+  html[data-ng-hide-shorts="1"] ytd-rich-section-renderer:has(ytd-rich-shelf-renderer[is-shorts], ytd-reel-shelf-renderer, ytm-shorts-lockup-view-model, ytd-reel-item-renderer),
+  html[data-ng-hide-shorts="1"] ytd-rich-item-renderer[is-slim-media],
+  html[data-ng-hide-shorts="1"] ytd-rich-item-renderer:has(ytm-shorts-lockup-view-model, ytd-reel-item-renderer, a[href^="/shorts/"], a[href^="https://www.youtube.com/shorts/"], a[href^="https://m.youtube.com/shorts/"]),
+  html[data-ng-hide-shorts="1"] ytd-video-renderer:has(a[href^="/shorts/"], a[href^="https://www.youtube.com/shorts/"], a[href^="https://m.youtube.com/shorts/"]),
+  html[data-ng-hide-shorts="1"] ytd-compact-video-renderer:has(a[href^="/shorts/"], a[href^="https://www.youtube.com/shorts/"], a[href^="https://m.youtube.com/shorts/"]),
+  html[data-ng-hide-shorts="1"] ytd-grid-video-renderer:has(a[href^="/shorts/"], a[href^="https://www.youtube.com/shorts/"], a[href^="https://m.youtube.com/shorts/"]),
+  html[data-ng-hide-shorts="1"] yt-lockup-view-model:has(a[href^="/shorts/"], a[href^="https://www.youtube.com/shorts/"], a[href^="https://m.youtube.com/shorts/"]),
+  html[data-ng-hide-shorts="1"] ytd-reel-item-renderer,
+  html[data-ng-hide-shorts="1"] ytm-shorts-lockup-view-model,
+  html[data-ng-hide-shorts="1"] ytm-shorts-lockup-view-model-v2,
+  html[data-ng-hide-shorts="1"] ytd-guide-entry-renderer:has(a[title="Shorts"], a[href="/shorts"], a[href^="/shorts?"]),
+  html[data-ng-hide-shorts="1"] ytd-mini-guide-entry-renderer:has(a[title="Shorts"], a[href="/shorts"], a[href^="/shorts?"]),
+  html[data-ng-hide-shorts="1"] ytm-pivot-bar-item-renderer:has(.pivot-shorts),
+  html[data-ng-hide-shorts="1"] yt-tab-shape[tab-title="Shorts"],
+  html[data-ng-hide-shorts="1"] [data-ng-shorts-hidden="1"] {
     display: none !important;
   }
 
@@ -340,17 +616,18 @@ const INPAGE_CSS = `
     flex-wrap: wrap;
     gap: 8px 12px;
     width: 100%;
-    margin: 10px 0 8px;
-    padding: 8px 10px 8px 12px;
+    margin: 10px 0 2px;
+    padding: 7px 9px 7px 12px;
     border: 1px solid var(--ng-border);
-    border-left: 2px solid var(--ng-accent, #94a3b8);
-    border-radius: 2px 6px 6px 2px;
-    background: var(--ng-surface);
+    border-radius: 12px;
+    background: var(--ng-bar-bg);
+    backdrop-filter: blur(14px) saturate(140%);
+    -webkit-backdrop-filter: blur(14px) saturate(140%);
     box-shadow: inset 0 1px 0 var(--ng-top-highlight), var(--ng-shadow);
     color: var(--ng-fg);
-    font-family: Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
     font-size: 12.5px;
-    line-height: 1.4;
+    line-height: 1.35;
     box-sizing: border-box;
   }
 
@@ -363,14 +640,15 @@ const INPAGE_CSS = `
     width: fit-content;
     max-width: 100%;
     margin: 10px 0 2px;
-    padding: 6px 8px 6px 10px;
+    padding: 6px 8px 6px 12px;
     border: 1px solid var(--ng-border);
-    border-left: 2px solid var(--ng-accent, #94a3b8);
-    border-radius: 2px 6px 6px 2px;
-    background: var(--ng-surface);
+    border-radius: 12px;
+    background: var(--ng-bar-bg);
+    backdrop-filter: blur(14px) saturate(140%);
+    -webkit-backdrop-filter: blur(14px) saturate(140%);
     box-shadow: inset 0 1px 0 var(--ng-top-highlight), var(--ng-shadow);
     color: var(--ng-fg);
-    font-family: Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
     font-size: 12px;
     line-height: 1.35;
     box-sizing: border-box;
@@ -385,24 +663,24 @@ const INPAGE_CSS = `
   .ng-watch-bar-left {
     display: flex;
     align-items: center;
-    gap: 7px;
+    gap: 8px;
     min-width: 0;
     flex-wrap: wrap;
   }
 
-  .ng-watch-bar-icon {
+  .ng-status-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
     flex-shrink: 0;
-    color: var(--ng-accent, #94a3b8);
-    color: var(--ng-icon-color, var(--ng-accent, #94a3b8));
-    display: inline-flex;
-    align-items: center;
+    background: var(--ng-accent, #86868b);
   }
 
   .ng-watch-bar-text {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
     min-width: 0;
   }
 
@@ -411,9 +689,10 @@ const INPAGE_CSS = `
     font-weight: 600;
   }
 
-  .ng-strip-sep {
-    color: var(--ng-fg-dim);
-    opacity: 0.7;
+  .ng-strip-divider {
+    width: 1px;
+    height: 14px;
+    background: var(--ng-border);
     flex-shrink: 0;
   }
 
@@ -439,17 +718,21 @@ const INPAGE_CSS = `
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    padding: 2px 7px;
-    border-radius: 4px;
-    font-size: 11.5px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    font-size: 12px;
     font-weight: 600;
     line-height: 1.25;
   }
 
   .ng-ypp-tag.ng-ypp-positive {
-    border: 1px solid var(--ng-positive-border);
-    background: var(--ng-positive-bg);
     color: var(--ng-positive);
+  }
+
+  .ng-ypp-tag.ng-ypp-muted {
+    color: var(--ng-fg-muted);
+    font-weight: 500;
   }
 
   .ng-watch-action-btn {
@@ -458,13 +741,12 @@ const INPAGE_CSS = `
     align-items: center;
     justify-content: center;
     gap: 5px;
-    height: 28px;
-    padding: 0 10px;
-    border-radius: 5px;
-    border: 1px solid var(--ng-btn-border);
-    background: var(--ng-btn-bg);
-    box-shadow: inset 0 1px 0 var(--ng-top-highlight);
-    color: var(--ng-btn-fg);
+    height: 26px;
+    padding: 0 11px;
+    border-radius: 9px;
+    border: none;
+    background: var(--ng-ctrl-bg);
+    color: var(--ng-ctrl-fg);
     font-family: inherit;
     font-size: 12px;
     font-weight: 600;
@@ -472,62 +754,20 @@ const INPAGE_CSS = `
     letter-spacing: -0.005em;
     white-space: nowrap;
     cursor: pointer;
-    transition: background-color 120ms cubic-bezier(0.23, 1, 0.32, 1), border-color 120ms cubic-bezier(0.23, 1, 0.32, 1), color 120ms cubic-bezier(0.23, 1, 0.32, 1), transform 90ms cubic-bezier(0.23, 1, 0.32, 1);
+    transition: background-color 120ms cubic-bezier(0.23, 1, 0.32, 1), color 120ms cubic-bezier(0.23, 1, 0.32, 1), transform 90ms cubic-bezier(0.23, 1, 0.32, 1);
   }
 
   .ng-watch-action-btn:hover {
-    background: var(--ng-btn-bg-hover);
-    border-color: var(--ng-border-strong);
+    background: var(--ng-ctrl-bg-hover);
   }
 
   .ng-watch-action-btn:active {
     transform: scale(0.97);
   }
 
-  .ng-watch-action-btn:focus-visible,
-  .ng-watch-inline-trigger:focus-visible {
+  .ng-watch-action-btn:focus-visible {
     outline: 2px solid var(--ng-focus-ring);
     outline-offset: 2px;
-  }
-
-  .ng-watch-inline-trigger {
-    margin-left: 8px;
-    flex-shrink: 0;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 5px;
-    height: 32px;
-    padding: 0 11px;
-    border-radius: 6px;
-    border: 1px solid var(--ng-btn-border);
-    background: var(--ng-btn-bg);
-    box-shadow: inset 0 1px 0 var(--ng-top-highlight);
-    color: var(--ng-btn-fg);
-    font-family: Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
-    font-size: 12px;
-    font-weight: 600;
-    line-height: 1;
-    white-space: nowrap;
-    cursor: pointer;
-    transition: background-color 120ms cubic-bezier(0.23, 1, 0.32, 1), border-color 120ms cubic-bezier(0.23, 1, 0.32, 1), color 120ms cubic-bezier(0.23, 1, 0.32, 1), transform 90ms cubic-bezier(0.23, 1, 0.32, 1);
-  }
-
-  .ng-watch-inline-trigger[data-ng-active="1"] {
-    border-left: 2px solid var(--ng-accent, #94a3b8);
-  }
-
-  .ng-watch-inline-trigger[data-ng-active="1"] svg {
-    color: var(--ng-icon-color, var(--ng-accent, #94a3b8));
-  }
-
-  .ng-watch-inline-trigger:hover {
-    background: var(--ng-btn-bg-hover);
-    border-color: var(--ng-border-strong);
-  }
-
-  .ng-watch-inline-trigger:active {
-    transform: scale(0.97);
   }
 `;
 
@@ -542,6 +782,7 @@ interface WatchBridgeDetail {
   hasPaidPromotion?: boolean;
   yppSignals?: YppSignalId[];
   monetizationInspected?: boolean;
+  monetizationDetected?: boolean;
 }
 
 interface ChannelBridgeDetail {
@@ -551,6 +792,7 @@ interface ChannelBridgeDetail {
   channelName?: string;
   yppSignals?: YppSignalId[];
   monetizationInspected?: boolean;
+  monetizationDetected?: boolean;
 }
 
 interface CardRecord {
@@ -580,24 +822,6 @@ function syncThemeAttribute(): void {
   if (document.documentElement.dataset.ngTheme !== next) {
     document.documentElement.dataset.ngTheme = next;
   }
-}
-
-function formatYppStripLabel(signals: readonly YppSignalId[]): string {
-  const unique = Array.from(
-    new Set(
-      signals
-        .map((s) => normalizeYppSignal(s))
-        .filter((s): s is YppSignalId => Boolean(s)),
-    ),
-  );
-  const concrete = unique
-    .filter((s) => s !== 'ypp-partner')
-    .sort((a, b) => YPP_PRIORITY[a] - YPP_PRIORITY[b]);
-  if (concrete.length > 0) {
-    const names = concrete.map((s) => YPP_SIGNAL_LABELS[s] ?? s).join(', ');
-    return `YPP · Monetized · ${names}`;
-  }
-  return 'YPP · Monetized · Partner';
 }
 
 function parseBridgeDetail<T>(raw: unknown): T | null {
@@ -678,30 +902,391 @@ function findChannelBarMount(browseRoot: Element): {
   return null;
 }
 
+interface ActiveMenuContext {
+  card: HTMLElement;
+  anchorEl: HTMLElement;
+  ref: ChannelRef;
+  decision: ResolvedDecision;
+  timestamp: number;
+}
+
+const MENU_CONTEXT_TTL_MS = 4000;
+
+const CARD_MENU_TRIGGER_SELECTOR = [
+  'ytd-menu-renderer button',
+  'ytd-menu-renderer yt-icon-button',
+  '#menu button',
+  '#menu yt-icon-button',
+  'button-view-model button',
+  'yt-button-shape button',
+  '.yt-lockup-metadata-view-model__menu-button button',
+  '.yt-lockup-metadata-view-model-wiz__menu-button button',
+  '.shortsLockupViewModelHostOutsideMetadataMenu button',
+  '[class*="menuButton" i] button',
+  '[class*="menu-button" i] button',
+  'yt-icon-button.dropdown-trigger',
+  'button[aria-label*="Action menu" i]',
+  'button[aria-label*="Weitere Aktionen" i]',
+  'button[aria-label*="Mehr Aktionen" i]',
+  'button[aria-label*="More actions" i]',
+  'button[aria-haspopup="true"]',
+  'button[aria-haspopup="menu"]',
+].join(', ');
+
+const THUMBNAIL_OVERLAY_SELECTOR = [
+  'ytd-thumbnail',
+  'yt-thumbnail-view-model',
+  '#thumbnail',
+  '#video-preview',
+  '#overlays',
+  '#hover-overlays',
+  'ytd-thumbnail-overlay-toggle-button-renderer',
+  '[class*="ThumbnailHoverOverlay" i]',
+  '.ng-signal-line',
+].join(', ');
+
+function findOutermostCard(el: Element): HTMLElement | null {
+  let current = el.closest<HTMLElement>(CARD_SELECTOR);
+  while (current?.parentElement) {
+    const parentCard = current.parentElement.closest<HTMLElement>(CARD_SELECTOR);
+    if (!parentCard) break;
+    current = parentCard;
+  }
+  return current;
+}
+
+const POPUP_DROPDOWN_SELECTOR = [
+  'ytd-popup-container tp-yt-iron-dropdown',
+  'ytm-popup-container tp-yt-iron-dropdown',
+  'tp-yt-iron-dropdown.ytd-popup-container',
+].join(', ');
+
+const MENU_LIST_SELECTOR = [
+  'ytd-menu-popup-renderer tp-yt-paper-listbox#items',
+  'tp-yt-paper-listbox#items',
+  'ytd-menu-popup-renderer #items',
+  'yt-sheet-view-model yt-list-view-model',
+  'yt-list-view-model',
+  '[role="listbox"]',
+  '[role="menu"]',
+].join(', ');
+
+function createEmptyDecision(): ResolvedDecision {
+  return {
+    action: 'none',
+    origin: 'none',
+    category: '',
+    primaryLabel: '',
+    sourceName: '',
+    listMatches: [],
+    hasOfficialDisclosure: false,
+    disclosureVideoCount: 0,
+    overrodeListCount: 0,
+    topics: [],
+    observedYppSignals: [],
+    monetizationInspected: false,
+    monetizationStatus: 'unknown',
+    hasPaidPromotion: false,
+  };
+}
+
+function resolveEventTargetElement(e: Event): Element | null {
+  if (typeof e.composedPath === 'function') {
+    const path = e.composedPath();
+    for (let i = 0; i < path.length; i++) {
+      const node = path[i];
+      if (node instanceof Element) {
+        return node;
+      }
+    }
+  }
+  return e.target instanceof Element ? e.target : null;
+}
+
+function getCandidateDropdowns(): HTMLElement[] {
+  const ironDropdowns = Array.from(
+    document.querySelectorAll<HTMLElement>(POPUP_DROPDOWN_SELECTOR),
+  );
+  if (ironDropdowns.length > 0) {
+    return ironDropdowns;
+  }
+  return Array.from(
+    document.querySelectorAll<HTMLElement>(
+      'ytd-popup-container ytd-menu-popup-renderer, ytd-popup-container yt-sheet-view-model, ytm-popup-container ytd-menu-popup-renderer, ytm-popup-container yt-sheet-view-model',
+    ),
+  );
+}
+
+function isDropdownVisible(dropdown: HTMLElement): boolean {
+  if (!dropdown.isConnected) return false;
+  const ariaHidden = dropdown.getAttribute('aria-hidden');
+  if (ariaHidden !== null && ariaHidden !== 'false') return false;
+  if (dropdown.hasAttribute('hidden')) return false;
+  const style = window.getComputedStyle(dropdown);
+  if (style.display === 'none' || style.visibility === 'hidden') {
+    return false;
+  }
+  const rect = dropdown.getBoundingClientRect();
+  return rect.width > 0 && rect.height > 0;
+}
+
+function dismissNativeDropdown(dropdown: HTMLElement): void {
+  const activeEl = document.activeElement;
+  if (activeEl instanceof HTMLElement && dropdown.contains(activeEl)) {
+    activeEl.blur();
+  }
+  const ironDropdown = dropdown as HTMLElement & {
+    opened?: boolean;
+    close?: () => void;
+    cancel?: () => void;
+  };
+  if (typeof ironDropdown.cancel === 'function') {
+    try {
+      ironDropdown.cancel();
+    } catch {
+    }
+  } else if (typeof ironDropdown.close === 'function') {
+    try {
+      ironDropdown.close();
+    } catch {
+    }
+  }
+  if ('opened' in ironDropdown) {
+    try {
+      ironDropdown.opened = false;
+    } catch {
+    }
+  }
+  dropdown.setAttribute('aria-hidden', 'true');
+  dropdown.style.display = 'none';
+  delete dropdown.dataset.ngMenuBoundAt;
+  dropdown.querySelectorAll('.ng-yt-menu-item').forEach((el) => el.remove());
+  document.dispatchEvent(
+    new KeyboardEvent('keydown', {
+      key: 'Escape',
+      code: 'Escape',
+      keyCode: 27,
+      bubbles: true,
+      cancelable: true,
+    }),
+  );
+}
+
+interface VisibleOwnerSummary {
+  channelId?: string;
+  handle?: string;
+  channelName: string;
+  decision: ResolvedDecision;
+}
+
+interface VisibleChannelEntry extends VisibleOwnerSummary {
+  isPageOwner: boolean;
+  inViewport: boolean;
+  top: number;
+  left: number;
+}
+
 export default defineContentScript({
   matches: ['*://www.youtube.com/*', '*://m.youtube.com/*'],
   runAt: 'document_idle',
-  main() {
+  main(ctx) {
     const popover = new InPagePopoverManager();
-    const cardRecords = new WeakMap<HTMLElement, CardRecord>();
+    let cardRecords = new WeakMap<HTMLElement, CardRecord>();
     const reportedDisclosures = new Set<string>();
     const reportedTelemetrySignatures = new Set<string>();
 
     let revealHidden = false;
     let scanTimer: number | null = null;
     let navFallbackTimer: number | null = null;
+    let scrollStatsTimer: number | null = null;
     let scanInFlight = false;
     let rescanQueued = false;
     let hydratingFromScan = false;
     let lastWatchBridgeInfo: WatchBridgeDetail | null = null;
     let lastChannelBridgeInfo: ChannelBridgeDetail | null = null;
+    let lastWatchVisible: VisibleOwnerSummary | null = null;
+    let lastChannelVisible: VisibleOwnerSummary | null = null;
+    let lastHiddenShortsCount = 0;
+    let activeMenuContext: ActiveMenuContext | null = null;
+    let observedPopupContainer: Element | null = null;
+    let menuObserver: MutationObserver | null = null;
+    let lastReportedStatsSig = '';
+    let isInvalidated = false;
 
+    let cachedEnabled = true;
     let cachedShowTriggers = true;
     let cachedShowMonetization = true;
     let cachedShowTopic = true;
     let cachedSubmissionRepo = 'zyniotech/noisegate-lists';
+    let cachedHideShorts = false;
+    let cachedRedirectShorts = false;
+
+    const SHORTS_LINK_SELECTOR =
+      'a[href^="/shorts/"], a[href^="https://www.youtube.com/shorts/"], a[href^="https://m.youtube.com/shorts/"]';
+
+    function isShortsCard(card: HTMLElement): boolean {
+      if (
+        card.matches(
+          'ytd-reel-item-renderer, ytm-shorts-lockup-view-model, ytm-shorts-lockup-view-model-v2, ytd-rich-item-renderer[is-slim-media]',
+        )
+      ) {
+        return true;
+      }
+      if (card.closest('ytd-rich-shelf-renderer[is-shorts], ytd-reel-shelf-renderer')) {
+        return true;
+      }
+      return Boolean(
+        card.querySelector(
+          `ytd-reel-item-renderer, ytm-shorts-lockup-view-model, ytm-shorts-lockup-view-model-v2, ${SHORTS_LINK_SELECTOR}`,
+        ),
+      );
+    }
+
+    function maybeRedirectShortsToWatch(): boolean {
+      if (!cachedEnabled || !cachedRedirectShorts) return false;
+      const match = location.pathname.match(/^\/shorts\/([a-zA-Z0-9_-]{11})(?:\/|$)/);
+      if (!match?.[1]) return false;
+      window.location.replace(`/watch?v=${match[1]}`);
+      return true;
+    }
+
+    function syncShortsVisibility(active: boolean): number {
+      if (!active) {
+        delete document.documentElement.dataset.ngHideShorts;
+        document.querySelectorAll<HTMLElement>('[data-ng-shorts-hidden="1"]').forEach((el) => {
+          delete el.dataset.ngShortsHidden;
+        });
+        return 0;
+      }
+
+      document.documentElement.dataset.ngHideShorts = '1';
+
+      const hiddenContainers = new Set<HTMLElement>();
+
+      document
+        .querySelectorAll<HTMLElement>(
+          'ytd-rich-shelf-renderer[is-shorts], ytd-reel-shelf-renderer, grid-shelf-view-model',
+        )
+        .forEach((shelf) => {
+          if (
+            shelf.matches('ytd-rich-shelf-renderer[is-shorts], ytd-reel-shelf-renderer') ||
+            shelf.querySelector(
+              `ytm-shorts-lockup-view-model, ytd-reel-item-renderer, ${SHORTS_LINK_SELECTOR}`,
+            )
+          ) {
+            shelf.dataset.ngShortsHidden = '1';
+            const richSection = shelf.closest<HTMLElement>('ytd-rich-section-renderer');
+            if (richSection) {
+              richSection.dataset.ngShortsHidden = '1';
+            }
+            hiddenContainers.add(shelf);
+          }
+        });
+
+      document.querySelectorAll<HTMLElement>('ytd-shelf-renderer').forEach((shelf) => {
+        const titleText = shelf
+          .querySelector<HTMLElement>('#title, #title-container')
+          ?.textContent?.trim()
+          .toLowerCase();
+        const hasShortsLink = Boolean(
+          shelf.querySelector(
+            `ytd-reel-item-renderer, ytm-shorts-lockup-view-model, ${SHORTS_LINK_SELECTOR}`,
+          ),
+        );
+        if (titleText === 'shorts' || hasShortsLink) {
+          const allItemsAreShorts =
+            titleText === 'shorts' ||
+            Array.from(shelf.querySelectorAll<HTMLElement>('ytd-video-renderer, yt-lockup-view-model')).every(
+              (item) => Boolean(item.querySelector(SHORTS_LINK_SELECTOR)),
+            );
+          if (allItemsAreShorts) {
+            shelf.dataset.ngShortsHidden = '1';
+            hiddenContainers.add(shelf);
+          }
+        }
+      });
+
+      document
+        .querySelectorAll<HTMLElement>(
+          'ytd-guide-entry-renderer, ytd-mini-guide-entry-renderer, ytm-pivot-bar-item-renderer',
+        )
+        .forEach((entry) => {
+          const link = entry.querySelector<HTMLAnchorElement>('a');
+          const href = link?.getAttribute('href') ?? '';
+          const title = link?.getAttribute('title')?.trim().toLowerCase() ?? '';
+          const label = entry.textContent?.trim().toLowerCase() ?? '';
+          if (
+            title === 'shorts' ||
+            label === 'shorts' ||
+            href === '/shorts' ||
+            href.startsWith('/shorts?') ||
+            Boolean(entry.querySelector('.pivot-shorts'))
+          ) {
+            entry.dataset.ngShortsHidden = '1';
+          }
+        });
+
+      document
+        .querySelectorAll<HTMLElement>('yt-tab-shape, tp-yt-paper-tab')
+        .forEach((tabEl) => {
+          const tabTitle = tabEl.getAttribute('tab-title')?.trim().toLowerCase();
+          const label = tabEl.textContent?.trim().toLowerCase();
+          if (tabTitle === 'shorts' || label === 'shorts') {
+            tabEl.dataset.ngShortsHidden = '1';
+          }
+        });
+
+      document
+        .querySelectorAll<HTMLElement>('yt-chip-cloud-chip-renderer')
+        .forEach((chip) => {
+          const label = chip.textContent?.trim().toLowerCase();
+          if (label === 'shorts') {
+            chip.dataset.ngShortsHidden = '1';
+          }
+        });
+
+      let standaloneShortsCards = 0;
+      document.querySelectorAll<HTMLElement>(CARD_SELECTOR).forEach((card) => {
+        if (isShortsCard(card)) {
+          if (!card.closest('[data-ng-shorts-hidden="1"], ytd-rich-shelf-renderer[is-shorts], ytd-reel-shelf-renderer')) {
+            standaloneShortsCards++;
+          }
+          card.dataset.ngShortsHidden = '1';
+          delete card.dataset.ngState;
+          delete card.dataset.ngHasSignal;
+          card.style.removeProperty('--ng-accent');
+          card.querySelector('.ng-signal-line')?.remove();
+        }
+      });
+
+      return hiddenContainers.size + standaloneShortsCards;
+    }
+
+    let observedThemeApp: Element | null = null;
+    const handleThemeChange = (): void => {
+      if (cachedEnabled) {
+        syncThemeAttribute();
+      }
+    };
+    const themeObserver = new MutationObserver(() => {
+      handleThemeChange();
+    });
+    themeObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['dark', 'light'],
+    });
+    const darkColorSchemeQuery = window.matchMedia('(prefers-color-scheme: dark)');
+    darkColorSchemeQuery.addEventListener('change', handleThemeChange);
 
     function injectStyles(): void {
+      const ytAppNode = document.querySelector('ytd-app, ytm-app');
+      if (ytAppNode && ytAppNode !== observedThemeApp) {
+        observedThemeApp = ytAppNode;
+        themeObserver.observe(ytAppNode, {
+          attributes: true,
+          attributeFilter: ['dark'],
+        });
+      }
       syncThemeAttribute();
       if (document.getElementById(STYLE_ELEMENT_ID)) return;
       const style = document.createElement('style');
@@ -815,9 +1400,12 @@ export default defineContentScript({
         '#meta',
         '#channel-info',
         '.yt-lockup-metadata-view-model__text-container',
+        '.ytLockupMetadataViewModelTextContainer',
+        'yt-content-metadata-view-model',
         '.yt-content-metadata-view-model',
         '.yt-lockup-metadata-view-model-wiz__text-container',
         '.yt-content-metadata-view-model-wiz',
+        'yt-lockup-metadata-view-model',
         '.shortsLockupViewModelHostMetadataContainer',
         '#details',
       ];
@@ -856,16 +1444,29 @@ export default defineContentScript({
       line.className = 'ng-signal-line';
       line.dataset.ngRenderSig = renderSig;
       line.style.setProperty('--ng-accent', accent);
+      line.setAttribute('role', 'button');
+      line.tabIndex = 0;
 
-      const iconWrap = document.createElement('span');
-      iconWrap.className = 'ng-signal-icon';
-      const iconName: InPageIconName =
-        decision.action === 'hide'
-          ? 'prohibit'
-          : decision.action === 'dim'
-            ? 'eye-slash'
-            : meta.icon;
-      iconWrap.appendChild(createPhosphorSvg(iconName, 13));
+      const openSignalPopover = (e: Event) => {
+        if ((e.target as Element | null)?.closest('.ng-signal-evidence')) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const record = cardRecords.get(card);
+        const ref = record?.ref ?? extractCardRef(card);
+        const currentDecision = record?.decision ?? decision;
+        openPopoverFor(line, ref, currentDecision);
+      };
+
+      line.onclick = openSignalPopover;
+      line.onkeydown = (e: KeyboardEvent) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          openSignalPopover(e);
+        }
+      };
+
+      const dot = document.createElement('span');
+      dot.className = 'ng-status-dot';
+      dot.setAttribute('aria-hidden', 'true');
 
       const labelSpan = document.createElement('span');
       labelSpan.className = 'ng-signal-label';
@@ -874,15 +1475,19 @@ export default defineContentScript({
           ? `Hidden: ${decision.primaryLabel}`
           : decision.primaryLabel;
 
-      const sep = document.createElement('span');
-      sep.className = 'ng-signal-sep';
-      sep.textContent = '·';
+      const children: Node[] = [dot, labelSpan];
 
-      const sourceSpan = document.createElement('span');
-      sourceSpan.className = 'ng-signal-source';
-      sourceSpan.textContent = decision.sourceName;
+      if (decision.sourceName) {
+        const divider = document.createElement('span');
+        divider.className = 'ng-signal-divider';
+        divider.setAttribute('aria-hidden', 'true');
 
-      const children: Node[] = [iconWrap, labelSpan, sep, sourceSpan];
+        const sourceSpan = document.createElement('span');
+        sourceSpan.className = 'ng-signal-source';
+        sourceSpan.textContent = decision.sourceName;
+
+        children.push(divider, sourceSpan);
+      }
 
       const safeEvidence = sanitizeHttpUrl(decision.evidenceUrl);
       if (safeEvidence) {
@@ -912,43 +1517,6 @@ export default defineContentScript({
       }
     }
 
-    function ensureCardTrigger(card: HTMLElement): void {
-      if (card.querySelector(':scope > .ng-card-trigger')) return;
-
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'ng-card-trigger';
-      btn.title = 'NoiseGate: Inspect channel, topic, monetization, or set rule';
-      btn.setAttribute('aria-label', 'NoiseGate channel controls');
-      btn.appendChild(createPhosphorSvg('waveform', 14));
-
-      btn.addEventListener('click', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        const record = cardRecords.get(card);
-        const ref = record?.ref ?? extractCardRef(card);
-        const decision: ResolvedDecision = record?.decision ?? {
-          action: 'none',
-          origin: 'none',
-          category: '',
-          primaryLabel: '',
-          sourceName: '',
-          listMatches: [],
-          hasOfficialDisclosure: false,
-          disclosureVideoCount: 0,
-          overrodeListCount: 0,
-          topics: [],
-          observedYppSignals: [],
-          monetizationInspected: false,
-          hasPaidPromotion: false,
-        };
-
-        openPopoverFor(btn, ref, decision);
-      });
-
-      card.appendChild(btn);
-    }
-
     function applyCardDecision(
       card: HTMLElement,
       _ref: ChannelRef,
@@ -976,7 +1544,294 @@ export default defineContentScript({
       }
 
       renderSignalLine(card, decision);
-      ensureCardTrigger(card);
+    }
+
+    function cleanupNativeCardMenus(): void {
+      document.querySelectorAll('.ng-yt-menu-item').forEach((el) => el.remove());
+      document.querySelectorAll<HTMLElement>('[data-ng-menu-bound-at]').forEach((el) => {
+        delete el.dataset.ngMenuBoundAt;
+      });
+    }
+
+    function buildMenuStatusSuffix(decision: ResolvedDecision): string {
+      const isMonetized =
+        decision.monetizationStatus === 'monetized' ||
+        hasObservedYppSignals(decision.observedYppSignals);
+      const isNotMonetized =
+        !isMonetized && decision.monetizationStatus === 'not-monetized';
+
+      if (decision.action === 'allow') {
+        return 'Trusted · Edit rule';
+      }
+      if (decision.action !== 'none') {
+        return `${decision.primaryLabel} · Edit rule`;
+      }
+      if (decision.hasOfficialDisclosure) {
+        return 'YT Disclosure · Edit rule';
+      }
+      if (cachedShowMonetization && isMonetized) {
+        return 'Monetized';
+      }
+      if (cachedShowMonetization && isNotMonetized) {
+        return 'Not Monetized';
+      }
+      return 'Label, filter or report';
+    }
+
+    function buildOrUpdateMenuItem(
+      listEl: HTMLElement,
+      dropdown: HTMLElement,
+      menuCtx: ActiveMenuContext,
+    ): void {
+      const latestRecord = cardRecords.get(menuCtx.card);
+      const decision = latestRecord?.decision ?? menuCtx.decision;
+      const suffix = buildMenuStatusSuffix(decision);
+      const accent =
+        decision.action === 'allow'
+          ? '#10b981'
+          : decision.action !== 'none'
+            ? decision.category === 'topic-match' && decision.matchedTopic
+              ? TOPICS[decision.matchedTopic]?.accentColor ?? getCategoryMeta(decision.category).accentColor
+              : getCategoryMeta(decision.category).accentColor
+            : '';
+
+      const menuSig = [
+        String(menuCtx.timestamp),
+        decision.action,
+        decision.category,
+        decision.primaryLabel,
+        suffix,
+        accent,
+      ].join('|');
+
+      let item = listEl.querySelector<HTMLButtonElement>(':scope > .ng-yt-menu-item');
+      if (!item) {
+        item = document.createElement('button');
+        item.type = 'button';
+        item.className = 'ng-yt-menu-item';
+        item.setAttribute('role', 'menuitem');
+      }
+
+      if (item.dataset.ngMenuSig !== menuSig) {
+        item.dataset.ngMenuSig = menuSig;
+        if (accent) {
+          item.dataset.ngActive = '1';
+          item.style.setProperty('--ng-accent', accent);
+        } else {
+          delete item.dataset.ngActive;
+          item.style.removeProperty('--ng-accent');
+        }
+
+        const iconWrap = document.createElement('span');
+        iconWrap.className = 'ng-yt-menu-icon';
+        iconWrap.appendChild(createPhosphorSvg('waveform', 18));
+
+        const textWrap = document.createElement('span');
+        textWrap.className = 'ng-yt-menu-text';
+
+        const titleEl = document.createElement('span');
+        titleEl.className = 'ng-yt-menu-title';
+        titleEl.textContent = 'NoiseGate';
+
+        const dotEl = document.createElement('span');
+        dotEl.className = 'ng-yt-menu-sub';
+        dotEl.textContent = '·';
+        dotEl.setAttribute('aria-hidden', 'true');
+        dotEl.style.flexShrink = '0';
+
+        const subEl = document.createElement('span');
+        subEl.className = 'ng-yt-menu-sub';
+        subEl.textContent = suffix;
+
+        textWrap.append(titleEl, dotEl, subEl);
+        item.replaceChildren(iconWrap, textWrap);
+      }
+
+      item.onclick = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const targetAnchor =
+          menuCtx.anchorEl.isConnected && menuCtx.anchorEl.getBoundingClientRect().width > 0
+            ? menuCtx.anchorEl
+            : menuCtx.card;
+        const freshRecord = cardRecords.get(menuCtx.card);
+        const ref = freshRecord?.ref ?? menuCtx.ref;
+        const currentDecision = freshRecord?.decision ?? menuCtx.decision;
+        dismissNativeDropdown(dropdown);
+        activeMenuContext = null;
+        openPopoverFor(targetAnchor, ref, currentDecision);
+      };
+
+      if (listEl.lastElementChild !== item) {
+        listEl.appendChild(item);
+      }
+    }
+
+    function syncNativeCardMenu(): void {
+      if (!cachedEnabled || !cachedShowTriggers) {
+        cleanupNativeCardMenus();
+        return;
+      }
+
+      ensureMenuObserver();
+
+      const dropdowns = getCandidateDropdowns();
+      for (const dropdown of dropdowns) {
+        if (!isDropdownVisible(dropdown)) {
+          delete dropdown.dataset.ngMenuBoundAt;
+          dropdown.querySelectorAll('.ng-yt-menu-item').forEach((el) => el.remove());
+          continue;
+        }
+
+        if (
+          dropdown.querySelector(
+            'ytd-multi-page-menu-renderer, ytd-account-menu, ytd-notification-renderer',
+          )
+        ) {
+          delete dropdown.dataset.ngMenuBoundAt;
+          dropdown.querySelectorAll('.ng-yt-menu-item').forEach((el) => el.remove());
+          continue;
+        }
+
+        const listEl = dropdown.querySelector<HTMLElement>(MENU_LIST_SELECTOR);
+        if (!listEl) continue;
+
+        const menuCtx = activeMenuContext;
+        const isBoundToCtx = Boolean(
+          menuCtx &&
+            dropdown.dataset.ngMenuBoundAt === String(menuCtx.timestamp) &&
+            menuCtx.card.isConnected,
+        );
+        const isFreshCtx = Boolean(
+          menuCtx &&
+            Date.now() - menuCtx.timestamp <= MENU_CONTEXT_TTL_MS &&
+            menuCtx.card.isConnected,
+        );
+
+        if (!isBoundToCtx && !isFreshCtx) {
+          delete dropdown.dataset.ngMenuBoundAt;
+          listEl.querySelectorAll('.ng-yt-menu-item').forEach((el) => el.remove());
+          continue;
+        }
+
+        const hasNativeItems = Array.from(listEl.children).some(
+          (child) => !child.classList.contains('ng-yt-menu-item'),
+        );
+        if (!hasNativeItems) continue;
+
+        dropdown.dataset.ngMenuBoundAt = String(menuCtx!.timestamp);
+        buildOrUpdateMenuItem(listEl, dropdown, menuCtx!);
+      }
+    }
+
+    function ensureMenuObserver(): void {
+      if (isInvalidated || !cachedEnabled || !cachedShowTriggers) return;
+      const popupContainer =
+        document.querySelector('ytd-popup-container, ytm-popup-container') ??
+        document.body;
+      if (!popupContainer) return;
+      if (observedPopupContainer === popupContainer && menuObserver) return;
+
+      menuObserver?.disconnect();
+      observedPopupContainer = popupContainer;
+      menuObserver = new MutationObserver(() => {
+        syncNativeCardMenu();
+      });
+      menuObserver.observe(popupContainer, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['aria-hidden', 'style', 'hidden', 'opened', 'class'],
+      });
+    }
+
+    function handleMenuTriggerCapture(e: Event): void {
+      if (isInvalidated) return;
+      if (e.type === 'pointerdown') {
+        if (e instanceof PointerEvent && e.button !== 0) {
+          return;
+        }
+      }
+      if (e.type === 'keydown') {
+        if (!(e instanceof KeyboardEvent) || (e.key !== 'Enter' && e.key !== ' ')) {
+          return;
+        }
+      }
+
+      if (!cachedEnabled || !cachedShowTriggers) {
+        activeMenuContext = null;
+        cleanupNativeCardMenus();
+        return;
+      }
+
+      const target = resolveEventTargetElement(e);
+      if (!target) return;
+
+      if (
+        target.closest(
+          '.ng-yt-menu-item, ytd-popup-container, ytm-popup-container, #noisegate-popover-host',
+        )
+      ) {
+        return;
+      }
+
+      const card = findOutermostCard(target);
+
+      if (card && !card.closest('ytd-masthead, #masthead-container')) {
+        if (target.closest(THUMBNAIL_OVERLAY_SELECTOR)) {
+          return;
+        }
+
+        let menuTrigger = target.closest<HTMLElement>(CARD_MENU_TRIGGER_SELECTOR);
+        if (!menuTrigger) {
+          const menuContainer = target.closest<HTMLElement>(
+            'ytd-menu-renderer, .yt-lockup-metadata-view-model__menu-button, .yt-lockup-metadata-view-model-wiz__menu-button, .shortsLockupViewModelHostOutsideMetadataMenu, [class*="menuButton" i], [class*="menu-button" i]',
+          );
+          if (menuContainer && card.contains(menuContainer)) {
+            menuTrigger =
+              menuContainer.querySelector<HTMLElement>('button, yt-icon-button') ??
+              menuContainer;
+          }
+        }
+
+        if (
+          menuTrigger &&
+          card.contains(menuTrigger) &&
+          !menuTrigger.closest(THUMBNAIL_OVERLAY_SELECTOR)
+        ) {
+          const record = cardRecords.get(card);
+          const ref = record?.ref ?? extractCardRef(card);
+          const decision = record?.decision ?? createEmptyDecision();
+          const anchorEl = menuTrigger.closest<HTMLElement>('button') ?? menuTrigger;
+
+          activeMenuContext = {
+            card,
+            anchorEl,
+            ref,
+            decision,
+            timestamp: Date.now(),
+          };
+          ensureMenuObserver();
+          queueMicrotask(() => {
+            if (!isInvalidated) syncNativeCardMenu();
+          });
+          for (const delay of [30, 120, 250]) {
+            window.setTimeout(() => {
+              if (!isInvalidated) syncNativeCardMenu();
+            }, delay);
+          }
+          return;
+        }
+      }
+
+      if (
+        target.closest(
+          'button, yt-icon-button, ytd-menu-renderer, ytd-topbar-menu-button-renderer, ytd-notification-topbar-button-renderer, [aria-haspopup]',
+        )
+      ) {
+        activeMenuContext = null;
+        cleanupNativeCardMenus();
+      }
     }
 
     function collectTopLevelCards(): HTMLElement[] {
@@ -1042,8 +1897,8 @@ export default defineContentScript({
     function appendSegmentSep(container: HTMLElement): void {
       if (container.childElementCount > 0) {
         const sep = document.createElement('span');
-        sep.className = 'ng-strip-sep';
-        sep.textContent = '·';
+        sep.className = 'ng-strip-divider';
+        sep.setAttribute('aria-hidden', 'true');
         container.appendChild(sep);
       }
     }
@@ -1051,32 +1906,39 @@ export default defineContentScript({
     function appendYppIndicator(
       container: HTMLElement,
       decision: ResolvedDecision,
-      unverifiedLabel: string,
     ): void {
-      if (hasObservedYppSignals(decision.observedYppSignals)) {
-        appendSegmentSep(container);
-        const tag = document.createElement('span');
-        tag.className = 'ng-ypp-tag ng-ypp-positive';
-        tag.title = formatMonetizationSummary(
-          decision.observedYppSignals,
-          decision.monetizationInspected,
-        );
-        tag.appendChild(createPhosphorSvg('currency-circle-dollar', 13));
-        const text = document.createElement('span');
-        text.textContent = formatYppStripLabel(decision.observedYppSignals);
-        tag.appendChild(text);
-        container.appendChild(tag);
+      const isMonetized =
+        decision.monetizationStatus === 'monetized' ||
+        hasObservedYppSignals(decision.observedYppSignals);
+      const isNotMonetized =
+        !isMonetized && decision.monetizationStatus === 'not-monetized';
+
+      if (!isMonetized && !isNotMonetized) {
         return;
       }
 
-      if (unverifiedLabel) {
-        appendSegmentSep(container);
-        const muted = document.createElement('span');
-        muted.className = 'ng-strip-muted';
-        muted.title = formatMonetizationSummary([], decision.monetizationInspected);
-        muted.textContent = unverifiedLabel;
-        container.appendChild(muted);
-      }
+      const label = formatMonetizationSummary(
+        decision.observedYppSignals,
+        decision.monetizationInspected,
+        decision.monetizationStatus,
+      );
+
+      appendSegmentSep(container);
+      const tag = document.createElement('span');
+      tag.className = isMonetized
+        ? 'ng-ypp-tag ng-ypp-positive'
+        : 'ng-ypp-tag ng-ypp-muted';
+      tag.title = label;
+      tag.appendChild(
+        createPhosphorSvg(
+          isMonetized ? 'check-circle' : 'currency-circle-dollar',
+          13,
+        ),
+      );
+      const text = document.createElement('span');
+      text.textContent = label;
+      tag.appendChild(text);
+      container.appendChild(tag);
     }
 
     async function processWatchPage(): Promise<{
@@ -1087,7 +1949,6 @@ export default defineContentScript({
     } | null> {
       if (!location.pathname.startsWith('/watch')) {
         document.querySelectorAll('.ng-watch-bar').forEach((el) => el.remove());
-        document.querySelectorAll('.ng-watch-inline-trigger').forEach((el) => el.remove());
         return null;
       }
 
@@ -1123,6 +1984,11 @@ export default defineContentScript({
           bridgeInfo.hasPaidPromotion ? '1' : '0',
           yppSignals.join(','),
           bridgeInfo.monetizationInspected ? '1' : '0',
+          bridgeInfo.monetizationDetected === true
+            ? '1'
+            : bridgeInfo.monetizationDetected === false
+              ? '0'
+              : 'u',
         ].join('|');
 
         if (!reportedTelemetrySignatures.has(telSig)) {
@@ -1134,6 +2000,7 @@ export default defineContentScript({
               youtubeCategory: bridgeInfo.youtubeCategory,
               yppSignals,
               monetizationInspected: Boolean(bridgeInfo.monetizationInspected),
+              monetizationDetected: bridgeInfo.monetizationDetected,
               hasPaidPromotion: Boolean(bridgeInfo.hasPaidPromotion),
             });
           } catch {
@@ -1143,7 +2010,6 @@ export default defineContentScript({
 
       if (!ref.channelId && !ref.handle && !ref.videoId) {
         document.querySelectorAll('.ng-watch-bar').forEach((el) => el.remove());
-        document.querySelectorAll('.ng-watch-inline-trigger').forEach((el) => el.remove());
         return null;
       }
 
@@ -1173,61 +2039,15 @@ export default defineContentScript({
       if (!decision) return null;
 
       const watchFlexy = document.querySelector('ytd-watch-flexy:not([hidden])');
-      const ownerContainer = watchFlexy?.querySelector<HTMLElement>(
-        'ytd-watch-metadata #owner',
-      );
-      if (ownerContainer) {
-        let trigger = ownerContainer.querySelector<HTMLButtonElement>(
-          '.ng-watch-inline-trigger',
-        );
-        if (!trigger) {
-          trigger = document.createElement('button');
-          trigger.type = 'button';
-          trigger.className = 'ng-watch-inline-trigger';
-          ownerContainer.appendChild(trigger);
-        }
+      const watchMeta = watchFlexy?.querySelector<HTMLElement>('ytd-watch-metadata') ?? null;
+      const topRow = watchMeta?.querySelector<HTMLElement>('#top-row') ?? null;
+      const bottomRow = watchMeta?.querySelector<HTMLElement>('#bottom-row') ?? null;
+      const fallbackMount =
+        watchMeta?.querySelector<HTMLElement>('#owner') ??
+        watchMeta?.querySelector<HTMLElement>('#title') ??
+        null;
+      const mountTarget = topRow ?? bottomRow ?? fallbackMount;
 
-        const triggerText =
-          decision.action !== 'none'
-            ? decision.action === 'allow'
-              ? 'Trusted'
-              : decision.primaryLabel
-            : 'NoiseGate';
-
-        const triggerAccent =
-          decision.action === 'allow'
-            ? '#10b981'
-            : decision.action !== 'none'
-              ? decision.category === 'topic-match' && decision.matchedTopic
-                ? TOPICS[decision.matchedTopic]?.accentColor ?? getCategoryMeta(decision.category).accentColor
-                : getCategoryMeta(decision.category).accentColor
-              : '';
-
-        if (triggerAccent) {
-          trigger.dataset.ngActive = '1';
-          trigger.style.setProperty('--ng-accent', triggerAccent);
-        } else {
-          delete trigger.dataset.ngActive;
-          trigger.style.removeProperty('--ng-accent');
-        }
-
-        if (trigger.dataset.ngTriggerText !== triggerText) {
-          trigger.dataset.ngTriggerText = triggerText;
-          const label = document.createElement('span');
-          label.textContent = triggerText;
-          trigger.replaceChildren(createPhosphorSvg('waveform', 14), label);
-        }
-
-        trigger.onclick = (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          openPopoverFor(trigger!, ref, decision!);
-        };
-      }
-
-      const titleContainer = watchFlexy?.querySelector<HTMLElement>(
-        'ytd-watch-metadata #title',
-      );
       const existingBar = watchFlexy?.querySelector<HTMLElement>('.ng-watch-bar') ?? null;
 
       const hasActionOrDisclosure =
@@ -1237,17 +2057,22 @@ export default defineContentScript({
         decision.action === 'allow' ||
         decision.hasOfficialDisclosure;
 
-      const hasYpp = hasObservedYppSignals(decision.observedYppSignals);
+      const isMonetized =
+        decision.monetizationStatus === 'monetized' ||
+        hasObservedYppSignals(decision.observedYppSignals);
+      const isNotMonetized =
+        !isMonetized && decision.monetizationStatus === 'not-monetized';
+      const hasMonetizationMeta =
+        cachedShowMonetization && (isMonetized || isNotMonetized);
       const topicMeta = decision.topics[0] ? TOPICS[decision.topics[0]] : undefined;
       const topicShort = topicMeta?.shortLabel ?? decision.rawYouTubeCategory;
       const topicFull = topicMeta?.label ?? decision.rawYouTubeCategory;
 
       const hasNeutralMeta =
-        (cachedShowMonetization && hasYpp) ||
-        (cachedShowTopic && Boolean(topicShort)) ||
-        decision.hasPaidPromotion;
+        hasMonetizationMeta ||
+        (cachedShowTopic && Boolean(topicShort));
 
-      if ((!hasActionOrDisclosure && !hasNeutralMeta) || !titleContainer) {
+      if ((!hasActionOrDisclosure && !hasNeutralMeta) || !mountTarget) {
         existingBar?.remove();
         return {
           channelId: ref.channelId,
@@ -1269,8 +2094,8 @@ export default defineContentScript({
         decision.action === 'allow'
           ? '#10b981'
           : decision.category === 'topic-match' && decision.matchedTopic
-            ? TOPICS[decision.matchedTopic]?.accentColor ?? '#94a3b8'
-            : meta?.accentColor ?? '#94a3b8';
+            ? TOPICS[decision.matchedTopic]?.accentColor ?? '#86868b'
+            : meta?.accentColor ?? '#86868b';
 
       const barSig = [
         ref.channelId ?? '',
@@ -1281,9 +2106,8 @@ export default defineContentScript({
         decision.sourceName,
         decision.note ?? '',
         cachedShowTopic ? topicShort ?? '' : '',
-        cachedShowMonetization ? decision.observedYppSignals.join(',') : '',
-        cachedShowMonetization && decision.monetizationInspected ? '1' : '0',
-        decision.hasPaidPromotion ? '1' : '0',
+        cachedShowMonetization ? decision.monetizationStatus : '',
+        cachedShowMonetization && isMonetized ? '1' : '0',
         barAccent,
       ].join('::');
 
@@ -1297,39 +2121,26 @@ export default defineContentScript({
         const left = document.createElement('div');
         left.className = 'ng-watch-bar-left';
 
-        const leadIcon: InPageIconName = hasActionOrDisclosure
-          ? decision.action === 'allow'
-            ? 'shield-check'
-            : decision.action === 'hide'
-              ? 'prohibit'
-              : decision.action === 'dim'
-                ? 'eye-slash'
-                : decision.hasOfficialDisclosure && decision.origin === 'disclosure'
-                  ? 'sparkle'
-                  : meta!.icon
-          : hasYpp
-            ? 'currency-circle-dollar'
-            : 'television';
-
-        const iconEl = document.createElement('span');
-        iconEl.className = 'ng-watch-bar-icon';
-        iconEl.appendChild(createPhosphorSvg(leadIcon, 15));
-        left.appendChild(iconEl);
+        const dot = document.createElement('span');
+        dot.className = 'ng-status-dot';
+        dot.setAttribute('aria-hidden', 'true');
+        left.appendChild(dot);
 
         const textWrap = document.createElement('div');
         textWrap.className = 'ng-watch-bar-text';
 
-        if (hasActionOrDisclosure) {
-          const strong = document.createElement('strong');
-          strong.className = 'ng-strip-strong';
-          strong.textContent =
-            decision.action === 'allow'
-              ? 'Trusted'
-              : decision.action !== 'none'
-                ? decision.primaryLabel
-                : 'YouTube Synthetic Disclosure Detected';
-          textWrap.appendChild(strong);
+        const strong = document.createElement('strong');
+        strong.className = 'ng-strip-strong';
+        strong.textContent = hasActionOrDisclosure
+          ? decision.action === 'allow'
+            ? 'Trusted'
+            : decision.action !== 'none'
+              ? decision.primaryLabel
+              : 'YouTube Synthetic Disclosure Detected'
+          : 'NoiseGate';
+        textWrap.appendChild(strong);
 
+        if (hasActionOrDisclosure) {
           if (decision.action !== 'none' && decision.sourceName) {
             appendSegmentSep(textWrap);
             const src = document.createElement('span');
@@ -1360,30 +2171,21 @@ export default defineContentScript({
         }
 
         if (cachedShowMonetization) {
-          appendYppIndicator(
-            textWrap,
-            decision,
-            decision.monetizationInspected ? 'YPP: Unverified' : '',
-          );
-        }
-
-        if (decision.hasPaidPromotion) {
-          appendSegmentSep(textWrap);
-          const promoEl = document.createElement('span');
-          promoEl.className = 'ng-strip-item';
-          promoEl.appendChild(createPhosphorSvg('megaphone', 13));
-          const promoText = document.createElement('span');
-          promoText.textContent = 'Paid promotion';
-          promoEl.appendChild(promoText);
-          textWrap.appendChild(promoEl);
+          appendYppIndicator(textWrap, decision);
         }
 
         left.appendChild(textWrap);
 
+        const actionWrap = document.createElement('div');
+        actionWrap.style.display = 'inline-flex';
+        actionWrap.style.alignItems = 'center';
+        actionWrap.style.gap = '6px';
+
         const manageBtn = document.createElement('button');
         manageBtn.type = 'button';
         manageBtn.className = 'ng-watch-action-btn';
-        manageBtn.appendChild(createPhosphorSvg('waveform', 13));
+        manageBtn.dataset.ngManage = '1';
+        manageBtn.appendChild(createPhosphorSvg('sliders-horizontal', 13));
         const btnText = document.createElement('span');
         btnText.textContent = 'Channel Controls';
         manageBtn.appendChild(btnText);
@@ -1392,10 +2194,11 @@ export default defineContentScript({
           e.stopPropagation();
           openPopoverFor(manageBtn, ref, decision!);
         });
+        actionWrap.appendChild(manageBtn);
 
-        bar.replaceChildren(left, manageBtn);
+        bar.replaceChildren(left, actionWrap);
       } else {
-        const manageBtn = bar.querySelector<HTMLButtonElement>('.ng-watch-action-btn');
+        const manageBtn = bar.querySelector<HTMLButtonElement>('[data-ng-manage="1"]');
         if (manageBtn) {
           manageBtn.onclick = (e) => {
             e.preventDefault();
@@ -1405,8 +2208,21 @@ export default defineContentScript({
         }
       }
 
-      if (!existingBar) {
-        titleContainer.insertAdjacentElement('afterend', bar);
+      if (topRow) {
+        if (bar.previousElementSibling !== topRow || bar.parentElement !== topRow.parentElement) {
+          topRow.insertAdjacentElement('afterend', bar);
+        }
+      } else if (bottomRow) {
+        if (bar.nextElementSibling !== bottomRow || bar.parentElement !== bottomRow.parentElement) {
+          bottomRow.insertAdjacentElement('beforebegin', bar);
+        }
+      } else if (fallbackMount) {
+        if (
+          bar.previousElementSibling !== fallbackMount ||
+          bar.parentElement !== fallbackMount.parentElement
+        ) {
+          fallbackMount.insertAdjacentElement('afterend', bar);
+        }
       }
 
       return {
@@ -1458,7 +2274,18 @@ export default defineContentScript({
       };
 
       const yppSignals = chInfo.yppSignals ?? [];
-      const chSig = `ch|${ref.channelId ?? ''}|${ref.handle ?? ''}|${yppSignals.join(',')}|${chInfo.monetizationInspected ? '1' : '0'}`;
+      const chSig = [
+        'ch',
+        ref.channelId ?? '',
+        ref.handle ?? '',
+        yppSignals.join(','),
+        chInfo.monetizationInspected ? '1' : '0',
+        chInfo.monetizationDetected === true
+          ? '1'
+          : chInfo.monetizationDetected === false
+            ? '0'
+            : 'u',
+      ].join('|');
       if (!reportedTelemetrySignatures.has(chSig)) {
         reportedTelemetrySignatures.add(chSig);
         try {
@@ -1467,6 +2294,7 @@ export default defineContentScript({
             ref,
             yppSignals,
             monetizationInspected: Boolean(chInfo.monetizationInspected),
+            monetizationDetected: chInfo.monetizationDetected,
           });
         } catch {
         }
@@ -1511,12 +2339,18 @@ export default defineContentScript({
             ? decision.category === 'topic-match' && decision.matchedTopic
               ? TOPICS[decision.matchedTopic]?.accentColor ?? getCategoryMeta(decision.category).accentColor
               : getCategoryMeta(decision.category).accentColor
-            : '#94a3b8';
+            : '#86868b';
 
       const topicMeta = decision.topics[0] ? TOPICS[decision.topics[0]] : undefined;
       const topicShort = topicMeta?.shortLabel ?? decision.rawYouTubeCategory;
       const topicFull = topicMeta?.label ?? decision.rawYouTubeCategory;
-      const hasYpp = hasObservedYppSignals(decision.observedYppSignals);
+      const isMonetized =
+        decision.monetizationStatus === 'monetized' ||
+        hasObservedYppSignals(decision.observedYppSignals);
+      const isNotMonetized =
+        !isMonetized && decision.monetizationStatus === 'not-monetized';
+      const hasMonetizationMeta =
+        cachedShowMonetization && (isMonetized || isNotMonetized);
 
       const chBarSig = [
         ref.channelId ?? '',
@@ -1527,8 +2361,8 @@ export default defineContentScript({
         decision.primaryLabel,
         decision.sourceName,
         cachedShowTopic ? topicShort ?? '' : '',
-        cachedShowMonetization ? decision.observedYppSignals.join(',') : '',
-        cachedShowMonetization && decision.monetizationInspected ? '1' : '0',
+        cachedShowMonetization ? decision.monetizationStatus : '',
+        cachedShowMonetization && isMonetized ? '1' : '0',
       ].join('::');
 
       const allBars = Array.from(document.querySelectorAll<HTMLElement>('.ng-channel-bar'));
@@ -1552,25 +2386,10 @@ export default defineContentScript({
         const left = document.createElement('div');
         left.className = 'ng-watch-bar-left';
 
-        const meta =
-          decision.action !== 'none' && decision.action !== 'allow'
-            ? getCategoryMeta(decision.category)
-            : null;
-        const leadIcon: InPageIconName =
-          decision.action === 'allow'
-            ? 'shield-check'
-            : decision.action === 'hide'
-              ? 'prohibit'
-              : decision.action === 'dim'
-                ? 'eye-slash'
-                : meta
-                  ? meta.icon
-                  : 'waveform';
-
-        const iconEl = document.createElement('span');
-        iconEl.className = 'ng-watch-bar-icon';
-        iconEl.appendChild(createPhosphorSvg(leadIcon, 14));
-        left.appendChild(iconEl);
+        const dot = document.createElement('span');
+        dot.className = 'ng-status-dot';
+        dot.setAttribute('aria-hidden', 'true');
+        left.appendChild(dot);
 
         const segments = document.createElement('div');
         segments.className = 'ng-watch-bar-text';
@@ -1606,14 +2425,10 @@ export default defineContentScript({
         }
 
         if (cachedShowMonetization) {
-          const fallbackLabel =
-            decision.monetizationInspected
-              ? 'YPP: Unverified'
-              : decision.action === 'none'
-                ? 'Ready'
-                : 'YPP: Pending';
-          appendYppIndicator(segments, decision, fallbackLabel);
-        } else if (decision.action === 'none' && !topicShort && !hasYpp) {
+          appendYppIndicator(segments, decision);
+        }
+
+        if (decision.action === 'none' && !topicShort && !hasMonetizationMeta) {
           appendSegmentSep(segments);
           const readyEl = document.createElement('span');
           readyEl.className = 'ng-strip-muted';
@@ -1626,9 +2441,9 @@ export default defineContentScript({
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'ng-watch-action-btn';
-        btn.appendChild(createPhosphorSvg('waveform', 13));
+        btn.appendChild(createPhosphorSvg('sliders-horizontal', 13));
         const btnText = document.createElement('span');
-        btnText.textContent = 'Channel Controls';
+        btnText.textContent = 'Controls';
         btn.appendChild(btnText);
         btn.addEventListener('click', (e) => {
           e.preventDefault();
@@ -1668,6 +2483,202 @@ export default defineContentScript({
       };
     }
 
+    function teardownDisabledUi(): void {
+      if (scrollStatsTimer !== null) {
+        window.clearTimeout(scrollStatsTimer);
+        scrollStatsTimer = null;
+      }
+      popover.close(false);
+      activeMenuContext = null;
+      cleanupNativeCardMenus();
+      menuObserver?.disconnect();
+      menuObserver = null;
+      observedPopupContainer = null;
+      lastWatchVisible = null;
+      lastChannelVisible = null;
+      lastHiddenShortsCount = 0;
+      syncShortsVisibility(false);
+      delete document.documentElement.dataset.ngRevealHidden;
+      delete document.documentElement.dataset.ngTheme;
+      document
+        .querySelectorAll(
+          '.ng-signal-line, .ng-watch-bar, .ng-channel-bar, .ng-yt-menu-item, #noisegate-popover-host, #noisegate-inpage-style',
+        )
+        .forEach((el) => el.remove());
+      document
+        .querySelectorAll<HTMLElement>('[data-ng-card], [data-ng-state], [data-ng-has-signal]')
+        .forEach((el) => {
+          delete el.dataset.ngCard;
+          delete el.dataset.ngState;
+          delete el.dataset.ngHasSignal;
+          el.style.removeProperty('--ng-accent');
+        });
+      cardRecords = new WeakMap<HTMLElement, CardRecord>();
+      lastReportedStatsSig = '';
+    }
+
+    async function reportPageStats(
+      evalCards: HTMLElement[],
+      hiddenShortsCount: number,
+      watchVisible: VisibleOwnerSummary | null,
+      channelVisible: VisibleOwnerSummary | null,
+    ): Promise<void> {
+      let labeledCount = 0;
+      let dimmedCount = 0;
+      let hiddenCount = 0;
+      let disclosureCount = 0;
+      let trustedCount = 0;
+
+      const visibleChannelsMap = new Map<string, VisibleChannelEntry>();
+
+      for (const ownerItem of [watchVisible, channelVisible]) {
+        if (!ownerItem) continue;
+        const key = ownerItem.channelId ?? ownerItem.handle;
+        if (key && !visibleChannelsMap.has(key)) {
+          visibleChannelsMap.set(key, {
+            ...ownerItem,
+            isPageOwner: true,
+            inViewport: true,
+            top: -Infinity,
+            left: -Infinity,
+          });
+        }
+      }
+
+      const viewportHeight = window.innerHeight;
+      for (const card of evalCards) {
+        const rec = cardRecords.get(card);
+        if (!rec) continue;
+        const d = rec.decision;
+        if (d.action === 'label') labeledCount++;
+        else if (d.action === 'dim') dimmedCount++;
+        else if (d.action === 'hide') hiddenCount++;
+        else if (d.action === 'allow') trustedCount++;
+        if (d.hasOfficialDisclosure) disclosureCount++;
+
+        const key = rec.ref.channelId ?? rec.ref.handle;
+        if (!key) continue;
+
+        const rect = card.getBoundingClientRect();
+        const inViewport =
+          rect.width > 0 &&
+          rect.height > 0 &&
+          rect.bottom > 0 &&
+          rect.top < viewportHeight;
+
+        const channelName =
+          rec.ref.channelName || formatHandle(rec.ref.handle) || rec.ref.channelId || 'Channel';
+        const existing = visibleChannelsMap.get(key);
+
+        if (!existing) {
+          visibleChannelsMap.set(key, {
+            channelId: rec.ref.channelId,
+            handle: rec.ref.handle,
+            channelName,
+            decision: d,
+            isPageOwner: false,
+            inViewport,
+            top: rect.top,
+            left: rect.left,
+          });
+        } else if (!existing.isPageOwner) {
+          if (inViewport && !existing.inViewport) {
+            existing.inViewport = true;
+            existing.top = rect.top;
+            existing.left = rect.left;
+          } else if (inViewport && existing.inViewport) {
+            if (
+              rect.top < existing.top - 2 ||
+              (Math.abs(rect.top - existing.top) <= 2 && rect.left < existing.left)
+            ) {
+              existing.top = rect.top;
+              existing.left = rect.left;
+            }
+          } else if (!inViewport && !existing.inViewport) {
+            if (Math.abs(rect.top) < Math.abs(existing.top)) {
+              existing.top = rect.top;
+              existing.left = rect.left;
+            }
+          }
+        }
+      }
+
+      const score = (act: ResolvedDecision['action']) =>
+        act === 'hide' ? 4 : act === 'dim' ? 3 : act === 'label' ? 2 : act === 'allow' ? 1 : 0;
+
+      const sortedVisible = Array.from(visibleChannelsMap.values()).sort((a, b) => {
+        if (a.isPageOwner !== b.isPageOwner) {
+          return a.isPageOwner ? -1 : 1;
+        }
+        if (a.inViewport !== b.inViewport) {
+          return a.inViewport ? -1 : 1;
+        }
+        if (a.inViewport && b.inViewport) {
+          const topDiff = a.top - b.top;
+          if (Math.abs(topDiff) > 2) {
+            return topDiff;
+          }
+          if (a.left !== b.left) {
+            return a.left - b.left;
+          }
+        }
+        const actionDiff = score(b.decision.action) - score(a.decision.action);
+        if (actionDiff !== 0) {
+          return actionDiff;
+        }
+        return Math.abs(a.top) - Math.abs(b.top);
+      });
+
+      const visibleChannels: VisibleOwnerSummary[] = sortedVisible
+        .slice(0, 18)
+        .map(({ channelId, handle, channelName, decision }) => ({
+          channelId,
+          handle,
+          channelName,
+          decision,
+        }));
+
+      const stats: PageStats = {
+        url: location.href,
+        scannedCards: evalCards.length,
+        labeledCount,
+        dimmedCount,
+        hiddenCount,
+        hiddenShortsCount,
+        disclosureCount,
+        trustedCount,
+        revealHidden,
+        updatedAt: Date.now(),
+        visibleChannels,
+      };
+
+      const statsSig = [
+        stats.url,
+        stats.scannedCards,
+        stats.labeledCount,
+        stats.dimmedCount,
+        stats.hiddenCount,
+        stats.hiddenShortsCount ?? 0,
+        stats.disclosureCount,
+        stats.trustedCount,
+        stats.revealHidden ? '1' : '0',
+        stats.visibleChannels
+          .map(
+            (c) =>
+              `${c.channelId ?? c.handle ?? ''}:${c.decision.action}:${c.decision.topics[0] ?? ''}:${c.decision.monetizationStatus}`,
+          )
+          .join(','),
+      ].join('|');
+
+      if (statsSig !== lastReportedStatsSig) {
+        lastReportedStatsSig = statsSig;
+        await sendRuntime({
+          type: 'UPDATE_PAGE_STATS',
+          stats,
+        });
+      }
+    }
+
     async function runScan(forceAll = false): Promise<void> {
       if (scanInFlight) {
         rescanQueued = true;
@@ -1676,32 +2687,68 @@ export default defineContentScript({
       scanInFlight = true;
 
       try {
-        injectStyles();
-        requestBridgeHydration();
-
         try {
           const settingsRes = await browser.storage.local.get('ng_settings');
           const s = settingsRes.ng_settings as Partial<UserSettings> | undefined;
+          cachedEnabled = s?.enabled ?? true;
           cachedShowTriggers = s?.showCardHoverButton ?? true;
           cachedShowMonetization = s?.showMonetizationIndicator ?? true;
           cachedShowTopic = s?.showTopicIndicator ?? true;
           cachedSubmissionRepo = s?.communitySubmissionRepo || 'zyniotech/noisegate-lists';
-
-          if (cachedShowTriggers) {
-            delete document.documentElement.dataset.ngHideTriggers;
-          } else {
-            document.documentElement.dataset.ngHideTriggers = '1';
-          }
+          cachedHideShorts = s?.hideShorts ?? false;
+          cachedRedirectShorts = s?.redirectShortsToWatch ?? false;
         } catch {
         }
 
+        if (!cachedEnabled) {
+          teardownDisabledUi();
+          await sendRuntime({
+            type: 'UPDATE_PAGE_STATS',
+            stats: {
+              url: location.href,
+              scannedCards: 0,
+              labeledCount: 0,
+              dimmedCount: 0,
+              hiddenCount: 0,
+              hiddenShortsCount: 0,
+              disclosureCount: 0,
+              trustedCount: 0,
+              revealHidden: false,
+              updatedAt: Date.now(),
+              visibleChannels: [],
+            },
+          });
+          return;
+        }
+
+        injectStyles();
+        requestBridgeHydration();
+
+        if (!cachedShowTriggers) {
+          activeMenuContext = null;
+          cleanupNativeCardMenus();
+          menuObserver?.disconnect();
+          menuObserver = null;
+          observedPopupContainer = null;
+        } else {
+          ensureMenuObserver();
+        }
+
+        if (maybeRedirectShortsToWatch()) {
+          return;
+        }
+
+        const shortsActive = cachedEnabled && cachedHideShorts;
+        const hiddenShortsCount = syncShortsVisibility(shortsActive);
+
         const cards = collectTopLevelCards();
+        const evalCards = shortsActive ? cards.filter((c) => !isShortsCard(c)) : cards;
         const batchItems: EvaluateItem[] = [];
         const batchCardMap = new Map<string, { card: HTMLElement; ref: ChannelRef; sig: string }>();
         const handleMappings: Array<{ handle?: string; channelId?: string }> = [];
 
         let idx = 0;
-        for (const card of cards) {
+        for (const card of evalCards) {
           const ref = extractCardRef(card);
           if (!ref.channelId && !ref.handle && !ref.videoId) continue;
 
@@ -1754,78 +2801,16 @@ export default defineContentScript({
           processChannelPage(),
         ]);
 
-        let labeledCount = 0;
-        let dimmedCount = 0;
-        let hiddenCount = 0;
-        let disclosureCount = 0;
-        let trustedCount = 0;
+        lastWatchVisible = watchVisible;
+        lastChannelVisible = channelVisible;
+        lastHiddenShortsCount = hiddenShortsCount;
 
-        const visibleChannelsMap = new Map<
-          string,
-          {
-            channelId?: string;
-            handle?: string;
-            channelName: string;
-            decision: ResolvedDecision;
-          }
-        >();
-
-        for (const ownerItem of [watchVisible, channelVisible]) {
-          if (ownerItem) {
-            const key = ownerItem.channelId ?? ownerItem.handle;
-            if (key && !visibleChannelsMap.has(key)) {
-              visibleChannelsMap.set(key, ownerItem);
-            }
-          }
-        }
-
-        for (const card of cards) {
-          const rec = cardRecords.get(card);
-          if (!rec) continue;
-          const d = rec.decision;
-          if (d.action === 'label') labeledCount++;
-          else if (d.action === 'dim') dimmedCount++;
-          else if (d.action === 'hide') hiddenCount++;
-          else if (d.action === 'allow') trustedCount++;
-          if (d.hasOfficialDisclosure) disclosureCount++;
-
-          const key = rec.ref.channelId ?? rec.ref.handle;
-          if (key && !visibleChannelsMap.has(key)) {
-            visibleChannelsMap.set(key, {
-              channelId: rec.ref.channelId,
-              handle: rec.ref.handle,
-              channelName:
-                rec.ref.channelName || formatHandle(rec.ref.handle) || rec.ref.channelId || 'Channel',
-              decision: d,
-            });
-          }
-        }
-
-        const score = (act: ResolvedDecision['action']) =>
-          act === 'hide' ? 4 : act === 'dim' ? 3 : act === 'label' ? 2 : act === 'allow' ? 1 : 0;
-
-        const sortedVisible = Array.from(visibleChannelsMap.values()).sort(
-          (a, b) => score(b.decision.action) - score(a.decision.action),
+        await reportPageStats(
+          evalCards,
+          hiddenShortsCount,
+          watchVisible,
+          channelVisible,
         );
-        const visibleChannels = sortedVisible.slice(0, 18);
-
-        const stats: PageStats = {
-          url: location.href,
-          scannedCards: cards.length,
-          labeledCount,
-          dimmedCount,
-          hiddenCount,
-          disclosureCount,
-          trustedCount,
-          revealHidden,
-          updatedAt: Date.now(),
-          visibleChannels,
-        };
-
-        await sendRuntime({
-          type: 'UPDATE_PAGE_STATS',
-          stats,
-        });
       } catch {
       } finally {
         scanInFlight = false;
@@ -1846,7 +2831,7 @@ export default defineContentScript({
       }, delayMs);
     }
 
-    document.addEventListener('noisegate:watch-info', (evt: Event) => {
+    const handleWatchInfo = (evt: Event): void => {
       const parsed = parseBridgeDetail<WatchBridgeDetail>((evt as CustomEvent).detail);
       if (parsed) {
         lastWatchBridgeInfo = parsed;
@@ -1854,9 +2839,9 @@ export default defineContentScript({
           scheduleScan(false, 120);
         }
       }
-    });
+    };
 
-    document.addEventListener('noisegate:channel-info', (evt: Event) => {
+    const handleChannelInfo = (evt: Event): void => {
       const parsed = parseBridgeDetail<ChannelBridgeDetail>((evt as CustomEvent).detail);
       if (parsed) {
         lastChannelBridgeInfo = parsed;
@@ -1864,30 +2849,58 @@ export default defineContentScript({
           scheduleScan(false, 120);
         }
       }
-    });
+    };
 
-    window.addEventListener('yt-navigate-start', () => {
+    const handleNavigateStart = (): void => {
       popover.close(false);
+      activeMenuContext = null;
+      cleanupNativeCardMenus();
       lastWatchBridgeInfo = null;
       lastChannelBridgeInfo = null;
+      lastWatchVisible = null;
+      lastChannelVisible = null;
+      lastHiddenShortsCount = 0;
+      if (scrollStatsTimer !== null) {
+        window.clearTimeout(scrollStatsTimer);
+        scrollStatsTimer = null;
+      }
       if (navFallbackTimer !== null) {
         window.clearTimeout(navFallbackTimer);
         navFallbackTimer = null;
       }
       document.querySelectorAll('.ng-watch-bar').forEach((el) => el.remove());
-      document.querySelectorAll('.ng-watch-inline-trigger').forEach((el) => el.remove());
       document.querySelectorAll('.ng-channel-bar').forEach((el) => el.remove());
-    });
+    };
 
-    window.addEventListener('popstate', () => {
+    const handlePopstate = (): void => {
       popover.close(false);
+      activeMenuContext = null;
+      cleanupNativeCardMenus();
       lastWatchBridgeInfo = null;
       lastChannelBridgeInfo = null;
+      lastWatchVisible = null;
+      lastChannelVisible = null;
+      lastHiddenShortsCount = 0;
+      if (scrollStatsTimer !== null) {
+        window.clearTimeout(scrollStatsTimer);
+        scrollStatsTimer = null;
+      }
+      maybeRedirectShortsToWatch();
       scheduleScan(true, 180);
-    });
+    };
 
-    window.addEventListener('yt-navigate-finish', () => {
+    const handleNavigateFinish = (): void => {
       popover.close(false);
+      activeMenuContext = null;
+      cleanupNativeCardMenus();
+      lastWatchVisible = null;
+      lastChannelVisible = null;
+      lastHiddenShortsCount = 0;
+      if (scrollStatsTimer !== null) {
+        window.clearTimeout(scrollStatsTimer);
+        scrollStatsTimer = null;
+      }
+      if (maybeRedirectShortsToWatch()) return;
       lastWatchBridgeInfo = parseBridgeDetail<WatchBridgeDetail>(
         document.documentElement.dataset.ngWatchInfo,
       );
@@ -1902,13 +2915,13 @@ export default defineContentScript({
         navFallbackTimer = null;
         scheduleScan(false, 50);
       }, 900);
-    });
+    };
 
-    window.addEventListener('yt-page-data-updated', () => {
+    const handlePageDataUpdated = (): void => {
       scheduleScan(false, 200);
-    });
+    };
 
-    browser.runtime.onMessage.addListener((message: unknown) => {
+    const handleRuntimeMessage = (message: unknown): void => {
       const msg = message as ContentBroadcast | undefined;
       if (!msg || typeof msg !== 'object') return;
 
@@ -1916,35 +2929,71 @@ export default defineContentScript({
         scheduleScan(true, 60);
       } else if (msg.type === 'NOISEGATE_SET_REVEAL_HIDDEN') {
         revealHidden = Boolean(msg.reveal);
-        if (revealHidden) {
+        if (cachedEnabled && revealHidden) {
           document.documentElement.dataset.ngRevealHidden = '1';
         } else {
           delete document.documentElement.dataset.ngRevealHidden;
         }
         scheduleScan(true, 40);
       }
-    });
+    };
 
-    const themeObserver = new MutationObserver(() => {
-      syncThemeAttribute();
-    });
-    themeObserver.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ['dark', 'light'],
-    });
-    const ytAppNode = document.querySelector('ytd-app, ytm-app');
-    if (ytAppNode) {
-      themeObserver.observe(ytAppNode, {
-        attributes: true,
-        attributeFilter: ['dark'],
-      });
-    }
-    window
-      .matchMedia('(prefers-color-scheme: dark)')
-      .addEventListener('change', syncThemeAttribute);
+    const handleStorageChanged: Parameters<typeof browser.storage.onChanged.addListener>[0] = (
+      changes,
+      areaName,
+    ) => {
+      if (areaName !== 'local' || !Object.hasOwn(changes, 'ng_settings')) return;
+      const nextSettings = changes.ng_settings?.newValue as Partial<UserSettings> | undefined;
+      if (nextSettings && typeof nextSettings === 'object') {
+        cachedEnabled = nextSettings.enabled ?? true;
+        cachedShowTriggers = nextSettings.showCardHoverButton ?? true;
+        cachedShowMonetization = nextSettings.showMonetizationIndicator ?? true;
+        cachedShowTopic = nextSettings.showTopicIndicator ?? true;
+        cachedSubmissionRepo =
+          nextSettings.communitySubmissionRepo || 'zyniotech/noisegate-lists';
+        cachedHideShorts = nextSettings.hideShorts ?? false;
+        cachedRedirectShorts = nextSettings.redirectShortsToWatch ?? false;
+      }
+      if (!cachedEnabled) {
+        teardownDisabledUi();
+      }
+      scheduleScan(true, 40);
+    };
+
+    const handleWindowScroll = (): void => {
+      if (isInvalidated || !cachedEnabled) return;
+      if (scrollStatsTimer !== null) return;
+      scrollStatsTimer = window.setTimeout(() => {
+        scrollStatsTimer = null;
+        if (isInvalidated || !cachedEnabled || scanInFlight) return;
+        const shortsActive = cachedEnabled && cachedHideShorts;
+        const cards = collectTopLevelCards();
+        const evalCards = shortsActive ? cards.filter((c) => !isShortsCard(c)) : cards;
+        void reportPageStats(
+          evalCards,
+          lastHiddenShortsCount,
+          lastWatchVisible,
+          lastChannelVisible,
+        );
+      }, 350);
+    };
+
+    document.addEventListener('pointerdown', handleMenuTriggerCapture, true);
+    document.addEventListener('click', handleMenuTriggerCapture, true);
+    document.addEventListener('keydown', handleMenuTriggerCapture, true);
+    document.addEventListener('noisegate:watch-info', handleWatchInfo);
+    document.addEventListener('noisegate:channel-info', handleChannelInfo);
+    window.addEventListener('yt-navigate-start', handleNavigateStart);
+    window.addEventListener('popstate', handlePopstate);
+    window.addEventListener('yt-navigate-finish', handleNavigateFinish);
+    window.addEventListener('yt-page-data-updated', handlePageDataUpdated);
+    window.addEventListener('scroll', handleWindowScroll, { passive: true });
+    browser.runtime.onMessage.addListener(handleRuntimeMessage);
+    browser.storage.onChanged.addListener(handleStorageChanged);
 
     const targetRoot = document.querySelector('ytd-app') ?? document.body;
     const observer = new MutationObserver((mutations) => {
+      if (!cachedEnabled) return;
       let relevant = false;
       for (let i = 0; i < mutations.length; i++) {
         const m = mutations[i]!;
@@ -1954,7 +3003,7 @@ export default defineContentScript({
             if (node instanceof HTMLElement) {
               if (
                 node.closest(
-                  '.ng-signal-line, .ng-card-trigger, .ng-watch-bar, .ng-channel-bar, .ng-watch-inline-trigger, #noisegate-popover-host',
+                  '.ng-signal-line, .ng-watch-bar, .ng-channel-bar, .ng-yt-menu-item, #noisegate-popover-host',
                 )
               ) {
                 continue;
@@ -1974,7 +3023,34 @@ export default defineContentScript({
 
     observer.observe(targetRoot, { childList: true, subtree: true });
 
-    injectStyles();
-    scheduleScan(true, 120);
+    ctx.onInvalidated(() => {
+      isInvalidated = true;
+      if (scanTimer !== null) {
+        window.clearTimeout(scanTimer);
+        scanTimer = null;
+      }
+      if (navFallbackTimer !== null) {
+        window.clearTimeout(navFallbackTimer);
+        navFallbackTimer = null;
+      }
+      observer.disconnect();
+      themeObserver.disconnect();
+      darkColorSchemeQuery.removeEventListener('change', handleThemeChange);
+      document.removeEventListener('pointerdown', handleMenuTriggerCapture, true);
+      document.removeEventListener('click', handleMenuTriggerCapture, true);
+      document.removeEventListener('keydown', handleMenuTriggerCapture, true);
+      document.removeEventListener('noisegate:watch-info', handleWatchInfo);
+      document.removeEventListener('noisegate:channel-info', handleChannelInfo);
+      window.removeEventListener('yt-navigate-start', handleNavigateStart);
+      window.removeEventListener('popstate', handlePopstate);
+      window.removeEventListener('yt-navigate-finish', handleNavigateFinish);
+      window.removeEventListener('yt-page-data-updated', handlePageDataUpdated);
+      window.removeEventListener('scroll', handleWindowScroll);
+      browser.runtime.onMessage.removeListener(handleRuntimeMessage);
+      browser.storage.onChanged.removeListener(handleStorageChanged);
+      teardownDisabledUi();
+    });
+
+    scheduleScan(true, 80);
   },
 });

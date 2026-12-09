@@ -21,7 +21,9 @@ import type {
   FilterAction,
   LocalRule,
   LocalRuleAction,
+  MonetizationStatus,
   SubscribedListMeta,
+  ThemeMode,
   TopicId,
   TopicRuleAction,
   UserSettings,
@@ -41,6 +43,7 @@ export const STORAGE_KEYS = {
 
 export const DEFAULT_SETTINGS: UserSettings = {
   enabled: true,
+  theme: 'light',
   disclosureAction: 'label',
   propagateChannelDisclosure: true,
   paidPromotionAction: 'label',
@@ -51,6 +54,8 @@ export const DEFAULT_SETTINGS: UserSettings = {
   autoRefreshHours: 24,
   showCardHoverButton: true,
   communitySubmissionRepo: 'zyniotech/noisegate-lists',
+  hideShorts: false,
+  redirectShortsToWatch: false,
 };
 
 const MAX_HANDLE_CACHE = 8000;
@@ -102,6 +107,10 @@ function sanitizeTopicRuleAction(
     : fallback;
 }
 
+function sanitizeThemeMode(raw: unknown, fallback: ThemeMode): ThemeMode {
+  return raw === 'light' || raw === 'dark' || raw === 'system' ? raw : fallback;
+}
+
 export function sanitizeTopicRulesMap(
   raw: unknown,
 ): Partial<Record<TopicId, TopicRuleAction>> {
@@ -135,6 +144,7 @@ export function sanitizeSettings(raw: unknown): UserSettings {
 
   return {
     enabled: typeof s.enabled === 'boolean' ? s.enabled : DEFAULT_SETTINGS.enabled,
+    theme: sanitizeThemeMode(s.theme, DEFAULT_SETTINGS.theme),
     disclosureAction: sanitizeFilterAction(
       s.disclosureAction,
       DEFAULT_SETTINGS.disclosureAction,
@@ -166,6 +176,14 @@ export function sanitizeSettings(raw: unknown): UserSettings {
         ? s.showCardHoverButton
         : DEFAULT_SETTINGS.showCardHoverButton,
     communitySubmissionRepo: repo,
+    hideShorts:
+      typeof s.hideShorts === 'boolean'
+        ? s.hideShorts
+        : DEFAULT_SETTINGS.hideShorts,
+    redirectShortsToWatch:
+      typeof s.redirectShortsToWatch === 'boolean'
+        ? s.redirectShortsToWatch
+        : DEFAULT_SETTINGS.redirectShortsToWatch,
   };
 }
 
@@ -181,6 +199,9 @@ export async function updateSettings(
     const current = await getSettings();
     const cleanedPatch: Partial<UserSettings> = {};
     if (typeof patch.enabled === 'boolean') cleanedPatch.enabled = patch.enabled;
+    if (patch.theme !== undefined) {
+      cleanedPatch.theme = sanitizeThemeMode(patch.theme, current.theme);
+    }
     if (patch.disclosureAction !== undefined) {
       cleanedPatch.disclosureAction = sanitizeFilterAction(
         patch.disclosureAction,
@@ -228,6 +249,12 @@ export async function updateSettings(
       isValidRepoSlug(patch.communitySubmissionRepo)
     ) {
       cleanedPatch.communitySubmissionRepo = patch.communitySubmissionRepo.trim();
+    }
+    if (typeof patch.hideShorts === 'boolean') {
+      cleanedPatch.hideShorts = patch.hideShorts;
+    }
+    if (typeof patch.redirectShortsToWatch === 'boolean') {
+      cleanedPatch.redirectShortsToWatch = patch.redirectShortsToWatch;
     }
 
     const next = sanitizeSettings({
@@ -562,6 +589,7 @@ export async function recordChannelTelemetry(input: {
   youtubeCategory?: string;
   yppSignals: YppSignalId[];
   monetizationInspected: boolean;
+  monetizationDetected?: boolean;
   hasPaidPromotion?: boolean;
 }): Promise<ChannelProfile | null> {
   const cid = normalizeChannelId(input.ref.channelId);
@@ -623,6 +651,16 @@ export async function recordChannelTelemetry(input: {
       paidPromoSet.add(safeVideoId);
     }
 
+    const monetizationStatus: MonetizationStatus =
+      existing?.monetizationStatus === 'monetized' ||
+      input.monetizationDetected === true ||
+      signalSet.size > 0
+        ? 'monetized'
+        : input.monetizationDetected === false ||
+            existing?.monetizationStatus === 'not-monetized'
+          ? 'not-monetized'
+          : 'unknown';
+
     const profile: ChannelProfile = {
       channelKey,
       channelId: cid ?? existing?.channelId,
@@ -634,6 +672,7 @@ export async function recordChannelTelemetry(input: {
       yppSignals: Array.from(signalSet),
       monetizationInspected:
         Boolean(existing?.monetizationInspected) || input.monetizationInspected,
+      monetizationStatus,
       paidPromotionVideoIds: Array.from(paidPromoSet).slice(-40),
       lastObservedAt: now,
     };
@@ -695,6 +734,7 @@ export async function setManualChannelTopics(
         sanitizedTopics && sanitizedTopics.length > 0 ? sanitizedTopics : undefined,
       yppSignals: existing?.yppSignals ?? [],
       monetizationInspected: existing?.monetizationInspected ?? false,
+      monetizationStatus: existing?.monetizationStatus,
       paidPromotionVideoIds: existing?.paidPromotionVideoIds ?? [],
       lastObservedAt: new Date().toISOString(),
     };

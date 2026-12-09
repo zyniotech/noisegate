@@ -9,6 +9,7 @@ import type {
 
 const BASE_SETTINGS: UserSettings = {
   enabled: true,
+  theme: 'light',
   disclosureAction: 'label',
   propagateChannelDisclosure: true,
   paidPromotionAction: 'label',
@@ -19,6 +20,8 @@ const BASE_SETTINGS: UserSettings = {
   autoRefreshHours: 24,
   showCardHoverButton: true,
   communitySubmissionRepo: 'zyniotech/noisegate-lists',
+  hideShorts: false,
+  redirectShortsToWatch: false,
 };
 
 const LIST_LABEL: ListMatchSource = {
@@ -112,7 +115,7 @@ describe('3-layer & topic/signal conflict resolver', () => {
     expect(decision.action).toBe('dim');
     expect(decision.origin).toBe('topic');
     expect(decision.matchedTopic).toBe('gaming');
-    expect(decision.primaryLabel).toBe('Gaming & Esports');
+    expect(decision.primaryLabel).toBe('Gaming');
   });
 
   it('keeps observed YPP monetization neutral (action=none) by default, while surfacing metadata', () => {
@@ -167,7 +170,9 @@ describe('3-layer & topic/signal conflict resolver', () => {
     expect(labeled.action).toBe('label');
     expect(labeled.origin).toBe('signal');
     expect(labeled.category).toBe('ypp-monetized');
-    expect(labeled.sourceName).toBe('Partner (Monetized)');
+    expect(labeled.primaryLabel).toBe('Monetized');
+    expect(labeled.sourceName).toBe('YouTube Monetization');
+    expect(labeled.monetizationStatus).toBe('monetized');
   });
 
   it('labels or dims Paid Promotion when present on the video', () => {
@@ -289,5 +294,59 @@ describe('3-layer & topic/signal conflict resolver', () => {
       channelProfile: profile,
     });
     expect(decision.action).toBe('none');
+    expect(decision.monetizationStatus).toBe('unknown');
+  });
+
+  it('computes monetizationStatus as monetized, not-monetized, or unknown and triggers monetizedAction', () => {
+    const monetizedProfile: ChannelProfile = {
+      channelKey: 'UC_x5XG1OV2P6uZZ5FSM9Ttw',
+      observedYouTubeCategories: {},
+      observedTopics: [],
+      yppSignals: [],
+      monetizationInspected: true,
+      monetizationStatus: 'monetized',
+      paidPromotionVideoIds: [],
+      lastObservedAt: '2026-12-07T00:00:00Z',
+    };
+
+    const monetizedDecision = resolveDecision({
+      ref: { channelId: 'UC_x5XG1OV2P6uZZ5FSM9Ttw' },
+      settings: { ...BASE_SETTINGS, monetizedAction: 'dim' },
+      listMatches: [],
+      channelProfile: monetizedProfile,
+    });
+    expect(monetizedDecision.monetizationStatus).toBe('monetized');
+    expect(monetizedDecision.action).toBe('dim');
+    expect(monetizedDecision.origin).toBe('signal');
+    expect(monetizedDecision.primaryLabel).toBe('Monetized');
+    expect(monetizedDecision.sourceName).toBe('YouTube Monetization');
+
+    const notMonetizedProfile: ChannelProfile = {
+      channelKey: 'UC_x5XG1OV2P6uZZ5FSM9Ttw',
+      observedYouTubeCategories: {},
+      observedTopics: [],
+      yppSignals: [],
+      monetizationInspected: true,
+      monetizationStatus: 'not-monetized',
+      paidPromotionVideoIds: [],
+      lastObservedAt: '2026-12-07T00:00:00Z',
+    };
+
+    const notMonetizedDecision = resolveDecision({
+      ref: { channelId: 'UC_x5XG1OV2P6uZZ5FSM9Ttw' },
+      settings: { ...BASE_SETTINGS, monetizedAction: 'label' },
+      listMatches: [],
+      channelProfile: notMonetizedProfile,
+    });
+    expect(notMonetizedDecision.monetizationStatus).toBe('not-monetized');
+    expect(notMonetizedDecision.action).toBe('none');
+
+    const unknownDecision = resolveDecision({
+      ref: { channelId: 'UC_x5XG1OV2P6uZZ5FSM9Ttw' },
+      settings: { ...BASE_SETTINGS, monetizedAction: 'label' },
+      listMatches: [],
+    });
+    expect(unknownDecision.monetizationStatus).toBe('unknown');
+    expect(unknownDecision.action).toBe('none');
   });
 });

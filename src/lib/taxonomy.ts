@@ -6,6 +6,7 @@ import {
 } from './normalize';
 import type {
   ChannelRef,
+  MonetizationStatus,
   ObservableSignalId,
   TopicId,
   YppSignalId,
@@ -29,38 +30,45 @@ export const TOPICS: Record<TopicId, TopicMeta> = {
   },
   technology: {
     id: 'technology',
-    label: 'Technology',
+    label: 'Tech',
     shortLabel: 'Tech',
-    description: 'Software, engineering, hardware, and technical reviews.',
+    description: 'Hardware, gadgets, consumer tech, and engineering reviews.',
     accentColor: '#60a5fa',
+  },
+  'programming-ai': {
+    id: 'programming-ai',
+    label: 'Programming & AI',
+    shortLabel: 'Programming & AI',
+    description: 'Software development, coding tutorials, and AI engineering.',
+    accentColor: '#3b82f6',
   },
   education: {
     id: 'education',
-    label: 'Education & Tutorials',
+    label: 'Education',
     shortLabel: 'Education',
     description: 'Courses, lectures, structured how-to guides, and study material.',
     accentColor: '#34d399',
   },
   documentary: {
     id: 'documentary',
-    label: 'Documentary & History',
+    label: 'Documentary',
     shortLabel: 'Documentary',
-    description: 'Long-form essays, investigative features, and historical context.',
+    description: 'Long-form essays, investigative features, and non-fiction films.',
     accentColor: '#94a3b8',
   },
-  entertainment: {
-    id: 'entertainment',
-    label: 'Entertainment & Comedy',
-    shortLabel: 'Entertainment',
-    description: 'Variety, comedy, film commentary, and general entertainment.',
-    accentColor: '#a78bfa',
+  history: {
+    id: 'history',
+    label: 'History & Culture',
+    shortLabel: 'History & Culture',
+    description: 'World history, archaeology, anthropology, and cultural deep dives.',
+    accentColor: '#a8a29e',
   },
-  gaming: {
-    id: 'gaming',
-    label: 'Gaming & Esports',
-    shortLabel: 'Gaming',
-    description: 'Video game playthroughs, esports coverage, and game analysis.',
-    accentColor: '#818cf8',
+  podcasts: {
+    id: 'podcasts',
+    label: 'Podcasts & Interviews',
+    shortLabel: 'Podcasts & Interviews',
+    description: 'Long-form conversations, talk shows, and interview series.',
+    accentColor: '#c084fc',
   },
   'news-politics': {
     id: 'news-politics',
@@ -76,6 +84,34 @@ export const TOPICS: Record<TopicId, TopicMeta> = {
     description: 'Economics, personal finance, markets, and company analysis.',
     accentColor: '#2dd4bf',
   },
+  entertainment: {
+    id: 'entertainment',
+    label: 'Entertainment',
+    shortLabel: 'Entertainment',
+    description: 'Variety shows, creator challenges, and general entertainment.',
+    accentColor: '#a78bfa',
+  },
+  'movies-tv': {
+    id: 'movies-tv',
+    label: 'Movies & TV',
+    shortLabel: 'Movies & TV',
+    description: 'Film criticism, animation, television breakdowns, and trailers.',
+    accentColor: '#e879f9',
+  },
+  comedy: {
+    id: 'comedy',
+    label: 'Comedy',
+    shortLabel: 'Comedy',
+    description: 'Stand-up, sketches, satire, and comedic commentary.',
+    accentColor: '#f43f5e',
+  },
+  gaming: {
+    id: 'gaming',
+    label: 'Gaming',
+    shortLabel: 'Gaming',
+    description: 'Video game playthroughs, esports coverage, and game analysis.',
+    accentColor: '#818cf8',
+  },
   music: {
     id: 'music',
     label: 'Music',
@@ -83,19 +119,54 @@ export const TOPICS: Record<TopicId, TopicMeta> = {
     description: 'Performances, music production, recordings, and audio theory.',
     accentColor: '#f472b6',
   },
+  'art-design': {
+    id: 'art-design',
+    label: 'Art & Design',
+    shortLabel: 'Art & Design',
+    description: 'Illustration, graphic design, 3D modeling, and visual arts.',
+    accentColor: '#ec4899',
+  },
   sports: {
     id: 'sports',
     label: 'Sports & Fitness',
     shortLabel: 'Sports',
-    description: 'Athletics, motorsport, training, and competitive sports.',
+    description: 'Athletics, training, workout routines, and competitive sports.',
     accentColor: '#fb923c',
+  },
+  'food-cooking': {
+    id: 'food-cooking',
+    label: 'Food & Cooking',
+    shortLabel: 'Food & Cooking',
+    description: 'Recipes, culinary techniques, baking, and restaurant reviews.',
+    accentColor: '#f59e0b',
+  },
+  'travel-outdoors': {
+    id: 'travel-outdoors',
+    label: 'Travel & Nature',
+    shortLabel: 'Travel & Nature',
+    description: 'Travelogues, hiking, wildlife, and outdoor exploration.',
+    accentColor: '#22c55e',
+  },
+  automotive: {
+    id: 'automotive',
+    label: 'Automotive',
+    shortLabel: 'Automotive',
+    description: 'Car reviews, motorsport, vehicle mechanics, and mobility.',
+    accentColor: '#ef4444',
   },
   'lifestyle-vlogs': {
     id: 'lifestyle-vlogs',
     label: 'Lifestyle & Vlogs',
     shortLabel: 'Lifestyle',
-    description: 'Daily vlogs, travel, automotive, crafts, and personal journals.',
+    description: 'Daily vlogs, pets, home routines, and personal journals.',
     accentColor: '#cbd5e1',
+  },
+  'diy-crafts': {
+    id: 'diy-crafts',
+    label: 'DIY & Makers',
+    shortLabel: 'DIY & Makers',
+    description: 'Woodworking, electronics projects, crafts, and home repair.',
+    accentColor: '#eab308',
   },
   'kids-family': {
     id: 'kids-family',
@@ -120,37 +191,76 @@ export function normalizeTopicId(raw?: string | null): TopicId | undefined {
 }
 
 const YOUTUBE_CATEGORY_TO_TOPIC: Record<string, TopicId> = {
-  // Canonical YouTube microformat categories (English + common localized names)
   'science & technology': 'science',
   'wissenschaft & technik': 'science',
   science: 'science',
+  wissenschaft: 'science',
   technology: 'technology',
+  tech: 'technology',
+  technik: 'technology',
+  programming: 'programming-ai',
+  'programming & ai': 'programming-ai',
+  'programmierung & ki': 'programming-ai',
   education: 'education',
   bildung: 'education',
-  gaming: 'gaming',
-  spiele: 'gaming',
-  entertainment: 'entertainment',
-  unterhaltung: 'entertainment',
-  comedy: 'entertainment',
-  'film & animation': 'entertainment',
-  'news & politics': 'news-politics',
-  'nachrichten & politik': 'news-politics',
-  music: 'music',
-  musik: 'music',
-  sports: 'sports',
-  sport: 'sports',
-  'people & blogs': 'lifestyle-vlogs',
-  'menschen & blogs': 'lifestyle-vlogs',
-  'howto & style': 'lifestyle-vlogs',
-  'praktische tipps & styling': 'lifestyle-vlogs',
-  'travel & events': 'lifestyle-vlogs',
-  'reisen & events': 'lifestyle-vlogs',
-  'autos & vehicles': 'lifestyle-vlogs',
-  'autos & fahrzeuge': 'lifestyle-vlogs',
-  'pets & animals': 'lifestyle-vlogs',
-  'tiere': 'lifestyle-vlogs',
+  documentary: 'documentary',
+  dokumentation: 'documentary',
   'nonprofits & activism': 'documentary',
   'gemeinnützigkeit & aktivismus': 'documentary',
+  history: 'history',
+  geschichte: 'history',
+  'history & culture': 'history',
+  'geschichte & kultur': 'history',
+  podcasts: 'podcasts',
+  'podcasts & interviews': 'podcasts',
+  'news & politics': 'news-politics',
+  'nachrichten & politik': 'news-politics',
+  'finance & business': 'finance-business',
+  'finanzen & wirtschaft': 'finance-business',
+  entertainment: 'entertainment',
+  unterhaltung: 'entertainment',
+  'film & animation': 'movies-tv',
+  'film & fernsehen': 'movies-tv',
+  'movies & tv': 'movies-tv',
+  'movies & shows': 'movies-tv',
+  shows: 'movies-tv',
+  trailers: 'movies-tv',
+  comedy: 'comedy',
+  komödie: 'comedy',
+  gaming: 'gaming',
+  spiele: 'gaming',
+  music: 'music',
+  musik: 'music',
+  'art & design': 'art-design',
+  'kunst & design': 'art-design',
+  sports: 'sports',
+  sport: 'sports',
+  'sports & fitness': 'sports',
+  'food & cooking': 'food-cooking',
+  'essen & trinken': 'food-cooking',
+  cooking: 'food-cooking',
+  kochen: 'food-cooking',
+  'travel & events': 'travel-outdoors',
+  'reisen & events': 'travel-outdoors',
+  'travel & nature': 'travel-outdoors',
+  'travel & outdoors': 'travel-outdoors',
+  'reisen & natur': 'travel-outdoors',
+  'autos & vehicles': 'automotive',
+  'autos & fahrzeuge': 'automotive',
+  automotive: 'automotive',
+  'people & blogs': 'lifestyle-vlogs',
+  'menschen & blogs': 'lifestyle-vlogs',
+  'pets & animals': 'lifestyle-vlogs',
+  tiere: 'lifestyle-vlogs',
+  'lifestyle & vlogs': 'lifestyle-vlogs',
+  'howto & style': 'diy-crafts',
+  'praktische tipps & styling': 'diy-crafts',
+  'diy & makers': 'diy-crafts',
+  'diy & crafts': 'diy-crafts',
+  'heimwerken & basteln': 'diy-crafts',
+  'kids & family': 'kids-family',
+  'kinder & familie': 'kids-family',
+  family: 'kids-family',
 };
 
 export function mapYouTubeCategoryToTopic(rawCategory?: string | null): TopicId | undefined {
@@ -169,14 +279,6 @@ export const YPP_SIGNAL_LABELS: Record<YppSignalId, string> = {
   'ypp-super-thanks': 'Super Thanks',
   'ypp-super-chat': 'Super Chat',
   'ypp-shopping': 'Shopping',
-};
-
-const YPP_SIGNAL_PRIORITY: Record<YppSignalId, number> = {
-  'ypp-memberships': 0,
-  'ypp-super-thanks': 1,
-  'ypp-super-chat': 2,
-  'ypp-shopping': 3,
-  'ypp-partner': 4,
 };
 
 const VALID_YPP_SIGNALS = new Set<string>(Object.keys(YPP_SIGNAL_LABELS));
@@ -206,28 +308,18 @@ export function hasObservedYppSignals(signals?: readonly YppSignalId[] | null): 
 export function formatMonetizationSummary(
   signals: readonly YppSignalId[],
   inspected: boolean,
+  status?: MonetizationStatus,
 ): string {
-  const unique = Array.from(
-    new Set(
-      signals
-        .map((s) => normalizeYppSignal(s))
-        .filter((s): s is YppSignalId => Boolean(s)),
-    ),
-  );
-  if (unique.length > 0) {
-    const concrete = unique
-      .filter((s) => s !== 'ypp-partner')
-      .sort((a, b) => YPP_SIGNAL_PRIORITY[a] - YPP_SIGNAL_PRIORITY[b]);
-    if (concrete.length > 0) {
-      const names = concrete.map((s) => YPP_SIGNAL_LABELS[s] ?? s).join(', ');
-      return `YPP: Monetized (${names})`;
-    }
-    return 'YPP: Monetized (Partner)';
+  if (status === 'monetized' || hasObservedYppSignals(signals)) {
+    return 'Monetized';
+  }
+  if (status === 'not-monetized') {
+    return 'Not Monetized';
   }
   if (inspected) {
-    return 'YPP status not publicly shown';
+    return 'Not Verified';
   }
-  return 'Not yet inspected on Watch or Channel page';
+  return 'Unchecked';
 }
 
 export function getTopObservedCategory(
@@ -245,6 +337,35 @@ export function getTopObservedCategory(
   return bestKey;
 }
 
+export function resolveSubmissionTargetList(
+  category?: string,
+  hasTopics?: boolean,
+  topics?: TopicId[],
+): string {
+  const normalized = category?.trim().toLowerCase();
+  if (normalized === 'verified-independent') {
+    if (topics?.includes('education') || topics?.includes('science')) {
+      return 'Verified Education & Science';
+    }
+    return 'Verified Creators';
+  }
+  if (
+    normalized === 'ai-synthetic' ||
+    normalized === 'synthetic-mass-upload' ||
+    normalized === 'content-farm' ||
+    normalized === 'reupload-compilation' ||
+    normalized === 'scam' ||
+    normalized === 'fake-news' ||
+    normalized === 'disclosure-detected'
+  ) {
+    return 'Community Watchlist & Disputed Claims';
+  }
+  if (hasTopics) {
+    return 'Channel Topics';
+  }
+  return 'Channel Topics';
+}
+
 export function buildGitHubSubmissionUrl(
   baseSubmissionUrl: string,
   ref: ChannelRef,
@@ -252,7 +373,10 @@ export function buildGitHubSubmissionUrl(
     topics?: TopicId[];
     yppSignals?: Array<ObservableSignalId | string>;
     rawYouTubeCategory?: string;
-    template?: 'channel-entry.yml' | 'correction.yml';
+    category?: string;
+    targetList?: string;
+    note?: string;
+    template?: 'channel-entry.yml' | 'correction.yml' | 'appeal.yml';
   },
 ): string | undefined {
   const safeBase = sanitizeHttpUrl(baseSubmissionUrl);
@@ -314,6 +438,18 @@ export function buildGitHubSubmissionUrl(
     const uniqueSignals = Array.from(new Set(validSignals));
     if (uniqueSignals.length > 0) {
       url.searchParams.set('signals', uniqueSignals.join(', '));
+    }
+
+    if (options?.category?.trim()) {
+      url.searchParams.set('category', options.category.trim().slice(0, 64));
+    }
+
+    if (options?.targetList?.trim()) {
+      url.searchParams.set('target_list', options.targetList.trim());
+    }
+
+    if (options?.note?.trim()) {
+      url.searchParams.set('note', options.note.trim().slice(0, 220));
     }
 
     return url.toString();

@@ -5,7 +5,6 @@ import {
   mapYouTubeCategoryToTopic,
   normalizeYppSignal,
   TOPICS,
-  YPP_SIGNAL_LABELS,
 } from './taxonomy';
 import type {
   ChannelDisclosureStats,
@@ -15,6 +14,7 @@ import type {
   FilterAction,
   ListMatchSource,
   LocalRule,
+  MonetizationStatus,
   ResolvedDecision,
   TopicId,
   TopicRuleAction,
@@ -163,6 +163,12 @@ export function resolveDecision(input: ResolveInput): ResolvedDecision {
   );
   const observedYppSignals = collectEffectiveYppSignals(channelProfile, sortedLists);
   const monetizationInspected = Boolean(channelProfile?.monetizationInspected);
+  const monetizationStatus: MonetizationStatus =
+    observedYppSignals.length > 0 || channelProfile?.monetizationStatus === 'monetized'
+      ? 'monetized'
+      : channelProfile?.monetizationStatus === 'not-monetized'
+        ? 'not-monetized'
+        : 'unknown';
 
   const hasVideoPaidPromotion = Boolean(
     ref.videoId && channelProfile?.paidPromotionVideoIds.includes(ref.videoId),
@@ -174,6 +180,7 @@ export function resolveDecision(input: ResolveInput): ResolvedDecision {
     rawYouTubeCategory,
     observedYppSignals,
     monetizationInspected,
+    monetizationStatus,
     hasPaidPromotion,
   };
 
@@ -326,19 +333,18 @@ export function resolveDecision(input: ResolveInput): ResolvedDecision {
   }
 
   if (
-    observedYppSignals.length > 0 &&
+    monetizationStatus === 'monetized' &&
     settings.monetizedAction !== 'pass' &&
     Object.hasOwn(ACTION_SEVERITY, settings.monetizedAction)
   ) {
-    const names = observedYppSignals.map((s) => YPP_SIGNAL_LABELS[s] ?? s).join(', ');
     candidates.push({
       action: settings.monetizedAction,
       origin: 'signal',
       tieRank: ORIGIN_TIE_BREAK.ypp,
       category: 'ypp-monetized',
-      primaryLabel: 'YPP Monetized',
-      sourceName: names,
-      note: `Public YPP partner features observed: ${names}.`,
+      primaryLabel: 'Monetized',
+      sourceName: 'YouTube Monetization',
+      note: 'Channel has YouTube monetization enabled.',
     });
   }
 

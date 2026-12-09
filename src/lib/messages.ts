@@ -49,6 +49,7 @@ export type RuntimeRequest =
       youtubeCategory?: string;
       yppSignals: YppSignalId[];
       monetizationInspected: boolean;
+      monetizationDetected?: boolean;
       hasPaidPromotion?: boolean;
     }
   | {

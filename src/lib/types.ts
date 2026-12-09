@@ -4,18 +4,32 @@ export type LocalRuleAction = FilterAction | 'allow';
 
 export type TopicRuleAction = 'pass' | FilterAction;
 
+export type ThemeMode = 'light' | 'dark' | 'system';
+
+export type MonetizationStatus = 'monetized' | 'not-monetized' | 'unknown';
+
 export type TopicId =
   | 'science'
   | 'technology'
+  | 'programming-ai'
   | 'education'
   | 'documentary'
-  | 'entertainment'
-  | 'gaming'
+  | 'history'
+  | 'podcasts'
   | 'news-politics'
   | 'finance-business'
+  | 'entertainment'
+  | 'movies-tv'
+  | 'comedy'
+  | 'gaming'
   | 'music'
+  | 'art-design'
   | 'sports'
+  | 'food-cooking'
+  | 'travel-outdoors'
+  | 'automotive'
   | 'lifestyle-vlogs'
+  | 'diy-crafts'
   | 'kids-family';
 
 export type YppSignalId =
@@ -35,6 +49,8 @@ export type CategoryId =
   | 'synthetic-mass-upload'
   | 'content-farm'
   | 'reupload-compilation'
+  | 'scam'
+  | 'fake-news'
   | 'verified-independent'
   | 'disclosure-detected'
   | 'paid-promotion'
@@ -50,7 +66,6 @@ export interface ChannelRef {
 }
 
 export interface LocalRule {
-  /** Canonical key: UC... channelId if known, else `@normalizedhandle` */
   id: string;
   channelId?: string;
   handle?: string;
@@ -71,7 +86,6 @@ export interface FilterListChannelEntry {
   evidenceUrl?: string;
 }
 
-/** Open NoiseGate Filter List JSON Schema v1 */
 export interface FilterListV1 {
   schemaVersion: 1;
   listId: string;
@@ -86,7 +100,6 @@ export interface FilterListV1 {
   handles?: Record<string, FilterListChannelEntry>;
 }
 
-/** Open NoiseGate Filter List JSON Schema v2 (Two-Axis: Neutral Topics + Observable Signals) */
 export interface FilterListV2 {
   schemaVersion: 2;
   listId: string;
@@ -103,7 +116,6 @@ export interface FilterListV2 {
 
 export interface ParsedListEntry {
   keyType: 'channelId' | 'handle';
-  /** Normalized key: UC... as-is (case sensitive) or lowercase handle without leading '@' */
   key: string;
   category: string;
   topics: TopicId[];
@@ -170,43 +182,31 @@ export interface ChannelProfile {
   channelId?: string;
   handle?: string;
   channelName?: string;
-  /** Raw YouTube microformat categories observed across videos (e.g., { Gaming: 4 }) */
   observedYouTubeCategories: Record<string, number>;
-  /** Canonical neutral topic IDs inferred from YouTube categories */
   observedTopics: TopicId[];
-  /** Explicit user-set topic overrides (when defined, replaces inferred topics) */
   manualTopics?: TopicId[];
-  /** Public YPP partner signals observed on Watch or Channel pages */
   yppSignals: YppSignalId[];
-  /** True once at least one Watch or Channel page was inspected */
   monetizationInspected: boolean;
-  /** Video IDs where YouTube's Paid Promotion overlay/disclosure was seen */
+  monetizationStatus?: MonetizationStatus;
   paidPromotionVideoIds: string[];
   lastObservedAt: string;
 }
 
 export interface UserSettings {
   enabled: boolean;
-  /** Default action applied to Layer 1 official YouTube synthetic disclosures */
+  theme: ThemeMode;
   disclosureAction: FilterAction;
-  /** Whether to also annotate other videos from a channel with detected disclosures */
   propagateChannelDisclosure: boolean;
-  /** Action applied when YouTube's official Paid Promotion disclosure is present */
   paidPromotionAction: TopicRuleAction;
-  /** Action applied when public YPP partner signals (Memberships/Super Thanks/etc.) are observed */
   monetizedAction: TopicRuleAction;
-  /** Show factual YPP monetization metadata on Watch/Channel pages and Popover */
   showMonetizationIndicator: boolean;
-  /** Show neutral topic category metadata on Watch/Channel pages and Popover */
   showTopicIndicator: boolean;
-  /** Per-topic user filtering rule matrix (Pass / Label / Dim / Hide) */
   topicRules: Partial<Record<TopicId, TopicRuleAction>>;
-  /** Refresh interval in hours for subscribed external lists */
   autoRefreshHours: number;
-  /** Show subtle 1-click hover button on YouTube cards */
   showCardHoverButton: boolean;
-  /** Default GitHub repository slug (owner/repo) for community metadata suggestions */
   communitySubmissionRepo: string;
+  hideShorts: boolean;
+  redirectShortsToWatch: boolean;
 }
 
 export interface ListMatchSource {
@@ -223,7 +223,6 @@ export interface ListMatchSource {
 }
 
 export interface ResolvedDecision {
-  /** Final UI action to perform, or 'allow' if explicitly trusted, or 'none' if untouched */
   action: FilterAction | 'allow' | 'none';
   origin: 'local' | 'list' | 'disclosure' | 'topic' | 'signal' | 'none';
   category: string;
@@ -231,24 +230,16 @@ export interface ResolvedDecision {
   sourceName: string;
   note?: string;
   evidenceUrl?: string;
-  /** All matching community lists (useful for tooltip/details) */
   listMatches: ListMatchSource[];
-  /** Whether Layer 1 detected an official YouTube disclosure on this video or channel */
   hasOfficialDisclosure: boolean;
   disclosureVideoCount: number;
-  /** True when user explicitly set an Allow/Trust local override over matching list(s) */
   overrodeListCount: number;
-  /** Combined neutral topics (manual > list > observed YouTube) */
   topics: TopicId[];
-  /** Most frequently observed raw YouTube category label */
   rawYouTubeCategory?: string;
-  /** Public YPP partner signals observed for this channel */
   observedYppSignals: YppSignalId[];
-  /** True if Watch or Channel page has been inspected for YPP features */
   monetizationInspected: boolean;
-  /** True if current video (or channel video) disclosed Paid Promotion */
+  monetizationStatus: MonetizationStatus;
   hasPaidPromotion: boolean;
-  /** Matched topic if a Topic Rule Matrix rule triggered */
   matchedTopic?: TopicId;
 }
 
@@ -258,11 +249,11 @@ export interface PageStats {
   labeledCount: number;
   dimmedCount: number;
   hiddenCount: number;
+  hiddenShortsCount?: number;
   disclosureCount: number;
   trustedCount: number;
   revealHidden: boolean;
   updatedAt: number;
-  /** Recent channels currently visible on the active YouTube tab for quick popup controls */
   visibleChannels: Array<{
     channelId?: string;
     handle?: string;
@@ -282,6 +273,7 @@ export interface RegistryListEntry {
   defaultAction: TopicRuleAction;
   kind: 'topics' | 'signals' | 'community';
   maintainer: string;
+  tier?: 'core' | 'advanced';
 }
 
 export interface PersonalExportV1 {

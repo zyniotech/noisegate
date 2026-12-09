@@ -442,6 +442,9 @@ export function parseRegistryJson(rawJson: unknown): RegistryListEntry[] {
           ? 'pass'
           : 'label';
 
+    const tier: RegistryListEntry['tier'] =
+      item.tier === 'core' || item.tier === 'advanced' ? item.tier : undefined;
+
     result.push({
       id,
       name,
@@ -455,6 +458,7 @@ export function parseRegistryJson(rawJson: unknown): RegistryListEntry[] {
       defaultAction: action,
       kind,
       maintainer: typeof item.maintainer === 'string' ? item.maintainer.trim() : 'Community',
+      ...(tier ? { tier } : {}),
     });
   }
 

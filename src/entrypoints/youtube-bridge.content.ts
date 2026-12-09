@@ -118,6 +118,7 @@ interface WatchPageInfo {
   hasPaidPromotion: boolean;
   yppSignals: YppSignal[];
   monetizationInspected: boolean;
+  monetizationDetected?: boolean;
 }
 
 interface ChannelPageInfo {
@@ -127,6 +128,7 @@ interface ChannelPageInfo {
   channelName?: string;
   yppSignals: YppSignal[];
   monetizationInspected: boolean;
+  monetizationDetected?: boolean;
 }
 
 type PolymerElement = HTMLElement & {
@@ -404,6 +406,7 @@ interface TelemetryScanResult {
   hasPaidPromotion: boolean;
   yppSignals: Set<YppSignal>;
   youtubeCategory?: string;
+  monetizationDetected?: boolean;
 }
 
 function extractRootVideoId(root: Record<string, unknown>): string | undefined {
@@ -529,8 +532,12 @@ function scanTelemetrySignals(root: unknown, targetVideoId?: string): TelemetryS
     }
   }
 
-  if (scanServiceTrackingMonetization(root) === true) {
+  const trackingMonetization = scanServiceTrackingMonetization(root);
+  if (trackingMonetization === true) {
     result.yppSignals.add('ypp-partner');
+    result.monetizationDetected = true;
+  } else if (trackingMonetization === false) {
+    result.monetizationDetected = false;
   }
 
   const visited = new Set<unknown>();
@@ -726,6 +733,10 @@ function scanTelemetrySignals(root: unknown, targetVideoId?: string): TelemetryS
         stack.push({ node: value, depth: depth + 1 });
       }
     }
+  }
+
+  if (result.yppSignals.size > 0) {
+    result.monetizationDetected = true;
   }
 
   return result;
@@ -992,6 +1003,7 @@ function inspectWatchPage(): void {
   let hasOfficialDisclosure = false;
   let hasPaidPromotion = false;
   let youtubeCategory: string | undefined;
+  let monetizationDetected: boolean | undefined;
   const yppSignals = new Set<YppSignal>();
 
   const playerSources = [
@@ -1031,10 +1043,18 @@ function inspectWatchPage(): void {
     if (scan.hasPaidPromotion) hasPaidPromotion = true;
     if (!youtubeCategory && scan.youtubeCategory) youtubeCategory = scan.youtubeCategory;
     for (const sig of scan.yppSignals) yppSignals.add(sig);
+    if (scan.monetizationDetected === true) {
+      monetizationDetected = true;
+    } else if (scan.monetizationDetected === false && monetizationDetected !== true) {
+      monetizationDetected = false;
+    }
   }
 
   const domChecks = detectDomYppAndPromo(yppSignals, 'watch');
   if (domChecks.hasPaidPromoDom) hasPaidPromotion = true;
+  if (yppSignals.size > 0) {
+    monetizationDetected = true;
+  }
 
   dispatchWatchInfo({
     videoId: urlVideoId,
@@ -1047,6 +1067,7 @@ function inspectWatchPage(): void {
     hasPaidPromotion,
     yppSignals: Array.from(yppSignals),
     monetizationInspected: Boolean(watchMeta || ownerEl || shortsEl || sources.length > 0),
+    monetizationDetected,
   });
 }
 
@@ -1135,6 +1156,7 @@ function inspectChannelPage(): void {
   const urlHandle = extractHandleFromPath(location.pathname);
   let handle: string | undefined = urlHandle;
   let channelName: string | undefined;
+  let monetizationDetected: boolean | undefined;
   const yppSignals = new Set<YppSignal>();
 
   if (location.pathname.startsWith('/channel/')) {
@@ -1178,9 +1200,17 @@ function inspectChannelPage(): void {
 
     const scan = scanTelemetrySignals(src);
     for (const sig of scan.yppSignals) yppSignals.add(sig);
+    if (scan.monetizationDetected === true) {
+      monetizationDetected = true;
+    } else if (scan.monetizationDetected === false && monetizationDetected !== true) {
+      monetizationDetected = false;
+    }
   }
 
   detectDomYppAndPromo(yppSignals, 'channel');
+  if (yppSignals.size > 0) {
+    monetizationDetected = true;
+  }
 
   if (!channelId && !handle) return;
 
@@ -1191,6 +1221,7 @@ function inspectChannelPage(): void {
     channelName,
     yppSignals: Array.from(yppSignals),
     monetizationInspected: Boolean(headerElements.length > 0 || browseEl || sources.length > 0),
+    monetizationDetected,
   });
 }
 

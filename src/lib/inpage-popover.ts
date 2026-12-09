@@ -1,7 +1,9 @@
 import { getCategoryMeta, SELECTABLE_CATEGORIES } from './categories';
+import { buildChannelSnippetJsonV2 } from './list-export';
 import { formatHandle, isValidRepoSlug, sanitizeHttpUrl } from './normalize';
 import { createPhosphorSvg } from './phosphor-svg';
 import {
+  DEFAULT_APPEAL_ISSUE_URL,
   DEFAULT_CORRECTION_ISSUE_URL,
   DEFAULT_SUBMISSION_ISSUE_URL,
 } from './registry';
@@ -9,9 +11,9 @@ import {
   buildGitHubSubmissionUrl,
   formatMonetizationSummary,
   hasObservedYppSignals,
+  resolveSubmissionTargetList,
   TOPIC_LIST,
   TOPICS,
-  YPP_SIGNAL_LABELS,
 } from './taxonomy';
 import type {
   CategoryId,
@@ -46,7 +48,7 @@ const POPOVER_CSS = `
     inset: 0;
     z-index: 2147483647;
     pointer-events: none;
-    font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
     -webkit-font-smoothing: antialiased;
   }
 
@@ -55,9 +57,40 @@ const POPOVER_CSS = `
   }
 
   button,
-  input,
-  select {
+  input {
     font-family: inherit;
+  }
+
+  .ng-panel,
+  .ng-pop-menu {
+    scrollbar-width: thin;
+    scrollbar-color: var(--ng-scroll-thumb) transparent;
+  }
+
+  .ng-panel::-webkit-scrollbar,
+  .ng-pop-menu::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  .ng-panel::-webkit-scrollbar-track,
+  .ng-pop-menu::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .ng-panel::-webkit-scrollbar-thumb,
+  .ng-pop-menu::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    border: 1.5px solid transparent;
+    background-clip: padding-box;
+    background: var(--ng-scroll-thumb);
+  }
+
+  .ng-panel::-webkit-scrollbar-thumb:hover,
+  .ng-pop-menu::-webkit-scrollbar-thumb:hover {
+    background: var(--ng-scroll-thumb-hover);
+    border: 1.5px solid transparent;
+    background-clip: padding-box;
   }
 
   .ng-backdrop {
@@ -73,15 +106,15 @@ const POPOVER_CSS = `
     max-width: calc(100vw - 24px);
     max-height: calc(100vh - 24px);
     overflow-y: auto;
-    border-radius: 10px;
+    border-radius: 12px;
     border: 1px solid var(--ng-border);
     background: var(--ng-bg-translucent);
-    backdrop-filter: blur(18px) saturate(135%);
-    -webkit-backdrop-filter: blur(18px) saturate(135%);
+    backdrop-filter: blur(20px) saturate(160%);
+    -webkit-backdrop-filter: blur(20px) saturate(160%);
     color: var(--ng-fg);
     box-shadow:
       inset 0 1px 0 var(--ng-top-highlight),
-      0 22px 48px -12px var(--ng-drop-shadow),
+      0 20px 44px -12px var(--ng-drop-shadow),
       0 4px 12px var(--ng-drop-shadow-sm);
     pointer-events: auto;
     transform-origin: var(--ng-origin, top right);
@@ -116,7 +149,8 @@ const POPOVER_CSS = `
   }
 
   @media (prefers-reduced-transparency: reduce) {
-    .ng-panel {
+    .ng-panel,
+    .ng-pop-menu {
       background: var(--ng-bg-solid);
       backdrop-filter: none;
       -webkit-backdrop-filter: none;
@@ -124,7 +158,8 @@ const POPOVER_CSS = `
   }
 
   @media (prefers-contrast: more) {
-    .ng-panel {
+    .ng-panel,
+    .ng-pop-menu {
       background: var(--ng-bg-solid);
       border-color: var(--ng-border-focus);
     }
@@ -132,58 +167,79 @@ const POPOVER_CSS = `
 
   @media (prefers-reduced-motion: reduce) {
     .ng-panel,
-    .ng-panel[data-closing="true"] {
+    .ng-panel[data-closing="true"],
+    .ng-pop-menu,
+    .ng-pop-select-btn,
+    .ng-pop-option,
+    .ng-close-btn,
+    .ng-seg-btn,
+    .ng-mini-btn,
+    .ng-stance-btn,
+    .ng-clear-btn,
+    .ng-input {
       animation: none !important;
       transition: none !important;
     }
   }
 
-  .ng-panel[data-theme="dark"] {
-    --ng-bg-solid: #0f1218;
-    --ng-bg-translucent: rgba(15, 18, 26, 0.96);
-    --ng-bg-subtle: rgba(255, 255, 255, 0.045);
-    --ng-bg-hover: rgba(255, 255, 255, 0.095);
-    --ng-segment-track: rgba(7, 9, 13, 0.72);
-    --ng-segment-active: #1f2737;
-    --ng-border: rgba(255, 255, 255, 0.13);
-    --ng-border-subtle: rgba(255, 255, 255, 0.08);
-    --ng-top-highlight: rgba(255, 255, 255, 0.09);
-    --ng-border-focus: rgba(248, 250, 252, 0.72);
-    --ng-drop-shadow: rgba(0, 0, 0, 0.65);
-    --ng-drop-shadow-sm: rgba(0, 0, 0, 0.32);
-    --ng-fg: #f3f4f6;
-    --ng-fg-muted: #b6c2d2;
-    --ng-fg-dim: #9aa7b8;
-    --ng-link: #cbd5e1;
-    --ng-danger: #f87171;
-    --ng-positive: #34d399;
-    --ng-positive-bg: rgba(16, 185, 129, 0.13);
-    --ng-positive-border: rgba(52, 211, 153, 0.30);
-    --ng-input-bg: #131823;
+  .ng-panel[data-theme="light"],
+  .ng-pop-menu[data-theme="light"] {
+    --ng-bg-solid: #ffffff;
+    --ng-bg-translucent: rgba(255, 255, 255, 0.96);
+    --ng-bg-subtle: #f5f5f7;
+    --ng-bg-hover: #ebebef;
+    --ng-segment-track: #ececef;
+    --ng-segment-active: #ffffff;
+    --ng-border: rgba(0, 0, 0, 0.09);
+    --ng-border-subtle: rgba(0, 0, 0, 0.06);
+    --ng-top-highlight: rgba(255, 255, 255, 0.9);
+    --ng-border-focus: #0071e3;
+    --ng-accent: #0071e3;
+    --ng-accent-hover: #0077ed;
+    --ng-accent-fg: #ffffff;
+    --ng-drop-shadow: rgba(0, 0, 0, 0.14);
+    --ng-drop-shadow-sm: rgba(0, 0, 0, 0.06);
+    --ng-fg: #1d1d1f;
+    --ng-fg-muted: #6e6e73;
+    --ng-fg-dim: #86868b;
+    --ng-link: #0071e3;
+    --ng-danger: #d93025;
+    --ng-positive: #15803d;
+    --ng-positive-bg: rgba(21, 128, 61, 0.09);
+    --ng-positive-border: rgba(21, 128, 61, 0.24);
+    --ng-input-bg: #ffffff;
+    --ng-scroll-thumb: rgba(0, 0, 0, 0.2);
+    --ng-scroll-thumb-hover: rgba(0, 0, 0, 0.36);
   }
 
-  .ng-panel[data-theme="light"] {
-    --ng-bg-solid: #ffffff;
-    --ng-bg-translucent: rgba(255, 255, 255, 0.97);
-    --ng-bg-subtle: #f4f6f9;
-    --ng-bg-hover: #e2e8f0;
-    --ng-segment-track: #edf1f5;
-    --ng-segment-active: #ffffff;
-    --ng-border: rgba(15, 23, 42, 0.14);
-    --ng-border-subtle: rgba(15, 23, 42, 0.08);
-    --ng-top-highlight: rgba(255, 255, 255, 0.9);
-    --ng-border-focus: rgba(15, 23, 42, 0.65);
-    --ng-drop-shadow: rgba(15, 23, 42, 0.18);
-    --ng-drop-shadow-sm: rgba(15, 23, 42, 0.08);
-    --ng-fg: #0f172a;
-    --ng-fg-muted: #475569;
-    --ng-fg-dim: #526075;
-    --ng-link: #1e293b;
-    --ng-danger: #b91c1c;
-    --ng-positive: #065f46;
-    --ng-positive-bg: rgba(4, 120, 87, 0.09);
-    --ng-positive-border: rgba(4, 120, 87, 0.28);
-    --ng-input-bg: #ffffff;
+  .ng-panel[data-theme="dark"],
+  .ng-pop-menu[data-theme="dark"] {
+    --ng-bg-solid: #1c1c1e;
+    --ng-bg-translucent: rgba(28, 28, 30, 0.95);
+    --ng-bg-subtle: rgba(255, 255, 255, 0.06);
+    --ng-bg-hover: rgba(255, 255, 255, 0.11);
+    --ng-segment-track: rgba(0, 0, 0, 0.36);
+    --ng-segment-active: #2c2c2e;
+    --ng-border: rgba(255, 255, 255, 0.12);
+    --ng-border-subtle: rgba(255, 255, 255, 0.08);
+    --ng-top-highlight: rgba(255, 255, 255, 0.07);
+    --ng-border-focus: #0a84ff;
+    --ng-accent: #0a84ff;
+    --ng-accent-hover: #409cff;
+    --ng-accent-fg: #ffffff;
+    --ng-drop-shadow: rgba(0, 0, 0, 0.55);
+    --ng-drop-shadow-sm: rgba(0, 0, 0, 0.28);
+    --ng-fg: #f5f5f7;
+    --ng-fg-muted: #a1a1a6;
+    --ng-fg-dim: #8e8e93;
+    --ng-link: #0a84ff;
+    --ng-danger: #ff453a;
+    --ng-positive: #30d158;
+    --ng-positive-bg: rgba(48, 209, 88, 0.14);
+    --ng-positive-border: rgba(48, 209, 88, 0.28);
+    --ng-input-bg: #2c2c2e;
+    --ng-scroll-thumb: rgba(255, 255, 255, 0.22);
+    --ng-scroll-thumb-hover: rgba(255, 255, 255, 0.38);
   }
 
   .ng-header {
@@ -191,7 +247,7 @@ const POPOVER_CSS = `
     align-items: flex-start;
     justify-content: space-between;
     gap: 10px;
-    padding: 12px 14px 10px;
+    padding: 11px 14px 9px;
     border-bottom: 1px solid var(--ng-border);
   }
 
@@ -217,25 +273,8 @@ const POPOVER_CSS = `
     text-overflow: ellipsis;
   }
 
-  .ng-state-tag {
-    flex-shrink: 0;
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    height: 18px;
-    padding: 0 6px;
-    border-radius: 4px;
-    border: 1px solid var(--ng-border);
-    border-left: 2px solid var(--state-accent, var(--ng-fg-muted));
-    background: var(--ng-bg-subtle);
-    color: var(--ng-fg);
-    font-size: 10px;
-    font-weight: 600;
-    line-height: 1;
-  }
-
   .ng-channel-meta {
-    margin-top: 3px;
+    margin-top: 2px;
     font-size: 11px;
     color: var(--ng-fg-muted);
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
@@ -266,29 +305,31 @@ const POPOVER_CSS = `
   }
 
   .ng-close-btn:active {
-    transform: scale(0.93);
+    transform: scale(0.97);
   }
 
   .ng-close-btn:focus-visible,
-  .ng-profile-topic-select:focus-visible,
+  .ng-pop-select-btn:focus-visible,
   .ng-clear-btn:focus-visible,
   .ng-evidence-link:focus-visible,
   .ng-community-link:focus-visible,
+  .ng-mini-btn:focus-visible,
+  .ng-stance-btn:focus-visible,
   .ng-seg-btn:focus-visible {
     outline: 2px solid var(--ng-border-focus);
     outline-offset: 1px;
   }
 
   .ng-body {
-    padding: 12px 14px;
+    padding: 11px 14px;
     display: flex;
     flex-direction: column;
-    gap: 11px;
+    gap: 10px;
   }
 
   .ng-group-box {
     border: 1px solid var(--ng-border);
-    border-radius: 7px;
+    border-radius: 8px;
     background: var(--ng-bg-subtle);
     padding: 8px 10px;
     display: flex;
@@ -324,30 +365,194 @@ const POPOVER_CSS = `
     text-overflow: ellipsis;
   }
 
-  .ng-profile-topic-select {
-    height: 26px;
-    padding: 0 7px;
-    border-radius: 5px;
+  .ng-pop-select-root {
+    position: relative;
+    min-width: 0;
+  }
+
+  .ng-pop-select-root[data-variant="form"] {
+    width: 100%;
+  }
+
+  .ng-pop-select-root[data-variant="compact"] {
+    flex-shrink: 0;
+    max-width: 178px;
+  }
+
+  .ng-pop-select-btn {
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    border-radius: 6px;
     border: 1px solid var(--ng-border);
     background: var(--ng-input-bg);
     color: var(--ng-fg);
     font-size: 11.5px;
-    max-width: 156px;
+    font-weight: 500;
+    line-height: 1.2;
+    text-align: left;
+    cursor: pointer;
+    outline: none;
+    transition: border-color 120ms ease, background-color 120ms ease;
+  }
+
+  .ng-pop-select-btn[data-variant="compact"] {
+    height: 26px;
+    min-width: 138px;
+    max-width: 178px;
+    padding: 0 7px 0 9px;
+  }
+
+  .ng-pop-select-btn[data-variant="form"] {
+    height: 29px;
+    width: 100%;
+    padding: 0 8px 0 9px;
+  }
+
+  .ng-pop-select-btn:hover:not(:disabled) {
+    background: var(--ng-bg-hover);
+  }
+
+  .ng-pop-select-btn[aria-expanded="true"] {
+    border-color: var(--ng-border-focus);
+  }
+
+  .ng-pop-select-btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  .ng-pop-select-label {
+    min-width: 0;
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .ng-pop-select-caret {
+    flex-shrink: 0;
+    color: var(--ng-fg-muted);
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .ng-pop-menu {
+    position: fixed;
+    z-index: 20;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 4px;
+    border-radius: 10px;
+    border: 1px solid var(--ng-border);
+    background: var(--ng-bg-translucent);
+    backdrop-filter: blur(20px) saturate(160%);
+    -webkit-backdrop-filter: blur(20px) saturate(160%);
+    color: var(--ng-fg);
+    box-shadow:
+      inset 0 1px 0 var(--ng-top-highlight),
+      0 14px 32px -8px var(--ng-drop-shadow),
+      0 3px 10px var(--ng-drop-shadow-sm);
+    pointer-events: auto;
+    outline: none;
+    transform-origin: var(--ng-menu-origin, top left);
+    animation: ng-enter 110ms cubic-bezier(0.23, 1, 0.32, 1) forwards;
+  }
+
+  .ng-pop-option {
+    appearance: none;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 27px;
+    padding: 5px 8px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--ng-fg);
+    font-size: 11.5px;
+    font-weight: 400;
+    line-height: 1.3;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 90ms ease;
+  }
+
+  .ng-pop-option[data-highlighted="true"],
+  .ng-pop-option:hover {
+    background: var(--ng-bg-hover);
+  }
+
+  .ng-pop-option[aria-selected="true"] {
+    font-weight: 600;
+  }
+
+  .ng-pop-option-label {
+    min-width: 0;
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .ng-pop-option-check {
+    flex-shrink: 0;
+    width: 13px;
+    height: 13px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--ng-accent);
+    opacity: 0;
+  }
+
+  .ng-pop-option[aria-selected="true"] .ng-pop-option-check {
+    opacity: 1;
+  }
+
+  .ng-monetize-status {
+    display: inline-flex;
+    align-items: center;
+    height: 22px;
+    padding: 0 8px;
+    border-radius: 5px;
+    border: 1px solid var(--ng-border);
+    background: var(--ng-input-bg);
+    color: var(--ng-fg-muted);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  .ng-monetize-status[data-status="monetized"] {
+    border-color: var(--ng-positive-border);
+    background: var(--ng-positive-bg);
+    color: var(--ng-positive);
+  }
+
+  .ng-monetize-status[data-status="unknown"] {
+    color: var(--ng-fg-dim);
+    font-weight: 500;
   }
 
   .ng-signals {
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    padding-top: 4px;
+    gap: 5px;
+    padding-top: 6px;
     border-top: 1px solid var(--ng-border-subtle);
   }
 
   .ng-signal-item {
-    border-left: 2px solid var(--item-accent, #94a3b8);
-    padding: 3px 0 3px 9px;
-    font-size: 11.5px;
-    line-height: 1.4;
+    border-left: 2px solid var(--item-accent, #86868b);
+    padding: 2px 0 2px 8px;
+    font-size: 11px;
+    line-height: 1.35;
   }
 
   .ng-signal-head {
@@ -372,7 +577,7 @@ const POPOVER_CSS = `
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    margin-top: 3px;
+    margin-top: 2px;
     color: var(--ng-link);
     text-decoration: none;
     font-size: 11px;
@@ -381,88 +586,20 @@ const POPOVER_CSS = `
   }
 
   .ng-evidence-link:hover {
-    color: var(--ng-fg);
     text-decoration: underline;
-  }
-
-  .ng-monetization-box {
-    border: 1px solid var(--ng-border);
-    border-radius: 7px;
-    background: var(--ng-bg-subtle);
-    padding: 8px 10px;
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-  }
-
-  .ng-monetization-box.is-positive {
-    border-color: var(--ng-positive-border);
-    background: var(--ng-positive-bg);
-  }
-
-  .ng-monetization-head {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 11.5px;
-    font-weight: 600;
-    line-height: 1.35;
-    color: var(--ng-fg);
-  }
-
-  .ng-monetization-box.is-positive .ng-monetization-head {
-    color: var(--ng-positive);
-  }
-
-  .ng-monetization-sub {
-    font-size: 11px;
-    line-height: 1.35;
-    color: var(--ng-fg-muted);
-  }
-
-  .ng-ypp-features {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-    margin-top: 2px;
-  }
-
-  .ng-ypp-feature-tag {
-    display: inline-flex;
-    align-items: center;
-    height: 20px;
-    padding: 0 6px;
-    border-radius: 4px;
-    border: 1px solid var(--ng-positive-border);
-    background: var(--ng-bg-solid);
-    color: var(--ng-positive);
-    font-size: 10.5px;
-    font-weight: 600;
-    line-height: 1;
-  }
-
-  .ng-promo-row {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin-top: 2px;
-    padding-top: 5px;
-    border-top: 1px solid var(--ng-border-subtle);
-    font-size: 11px;
-    color: var(--ng-fg-muted);
   }
 
   .ng-section-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin-bottom: 6px;
+    margin-bottom: 5px;
   }
 
   .ng-section-label {
     font-size: 10px;
     font-weight: 600;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.05em;
     text-transform: uppercase;
     color: var(--ng-fg-dim);
   }
@@ -478,7 +615,7 @@ const POPOVER_CSS = `
     grid-template-columns: repeat(5, 1fr);
     gap: 2px;
     padding: 3px;
-    border-radius: 7px;
+    border-radius: 8px;
     border: 1px solid var(--ng-border);
     background: var(--ng-segment-track);
   }
@@ -486,10 +623,10 @@ const POPOVER_CSS = `
   .ng-seg-btn {
     appearance: none;
     border: 1px solid transparent;
-    border-radius: 5px;
+    border-radius: 6px;
     background: transparent;
     color: var(--ng-fg-muted);
-    padding: 7px 2px;
+    padding: 6px 2px;
     font-size: 11px;
     font-weight: 500;
     line-height: 1.1;
@@ -497,10 +634,10 @@ const POPOVER_CSS = `
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 4px;
+    gap: 3px;
     cursor: pointer;
     white-space: nowrap;
-    transition: background-color 110ms cubic-bezier(0.23, 1, 0.32, 1), border-color 110ms cubic-bezier(0.23, 1, 0.32, 1), color 110ms cubic-bezier(0.23, 1, 0.32, 1), transform 90ms cubic-bezier(0.23, 1, 0.32, 1);
+    transition: background-color 110ms ease, border-color 110ms ease, color 110ms ease, transform 90ms ease-out;
   }
 
   .ng-seg-btn:hover:not(:disabled) {
@@ -515,7 +652,7 @@ const POPOVER_CSS = `
   }
 
   .ng-seg-btn:active:not(:disabled) {
-    transform: scale(0.95);
+    transform: scale(0.97);
   }
 
   .ng-seg-btn[data-active="true"] {
@@ -526,16 +663,17 @@ const POPOVER_CSS = `
     box-shadow: inset 0 1px 0 var(--ng-top-highlight), 0 1px 2px var(--ng-drop-shadow-sm);
   }
 
-  .ng-field-group {
-    display: flex;
-    flex-direction: column;
-    gap: 7px;
+  .ng-field-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
   }
 
   .ng-field {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 3px;
+    min-width: 0;
   }
 
   .ng-field-label {
@@ -544,16 +682,15 @@ const POPOVER_CSS = `
     color: var(--ng-fg-muted);
   }
 
-  .ng-select,
   .ng-input {
     width: 100%;
-    height: 31px;
-    padding: 0 9px;
+    height: 29px;
+    padding: 0 8px;
     border-radius: 6px;
     border: 1px solid var(--ng-border);
     background: var(--ng-input-bg);
     color: var(--ng-fg);
-    font-size: 12px;
+    font-size: 11.5px;
     outline: none;
     transition: border-color 120ms ease;
   }
@@ -563,35 +700,135 @@ const POPOVER_CSS = `
     opacity: 1;
   }
 
-  .ng-select:focus,
   .ng-input:focus {
     border-color: var(--ng-border-focus);
   }
 
   .ng-community-row {
     display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--ng-border);
+    background: var(--ng-bg-subtle);
+    font-size: 11px;
+  }
+
+  .ng-community-head {
+    display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    padding-top: 8px;
-    border-top: 1px solid var(--ng-border);
-    font-size: 11px;
+  }
+
+  .ng-community-title {
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--ng-fg);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .ng-stance-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 2px;
+    border-radius: 6px;
+    border: 1px solid var(--ng-border);
+    background: var(--ng-segment-track);
+  }
+
+  .ng-stance-btn {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--ng-fg-muted);
+    font-size: 10.5px;
+    font-weight: 500;
+    padding: 3px 8px;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: background-color 110ms ease, color 110ms ease, transform 90ms ease-out;
+  }
+
+  .ng-stance-btn:active {
+    transform: scale(0.97);
+  }
+
+  .ng-stance-btn[data-active="true"] {
+    background: var(--ng-segment-active);
+    color: var(--ng-fg);
+    font-weight: 600;
+    box-shadow: 0 1px 2px var(--ng-drop-shadow-sm);
+  }
+
+  .ng-community-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
     flex-wrap: wrap;
   }
 
-  .ng-community-link {
+  .ng-mini-btn {
+    appearance: none;
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 5px;
+    height: 27px;
+    padding: 0 9px;
+    border-radius: 6px;
+    border: 1px solid var(--ng-border);
+    background: var(--ng-input-bg);
+    color: var(--ng-fg);
+    font-size: 11px;
+    font-weight: 500;
+    cursor: pointer;
+    text-decoration: none;
+    transition: background-color 110ms ease, border-color 110ms ease, transform 90ms ease-out;
+  }
+
+  .ng-mini-btn:hover:not(:disabled) {
+    background: var(--ng-bg-hover);
+    border-color: var(--ng-border-focus);
+  }
+
+  .ng-mini-btn:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
+  .ng-mini-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .ng-mini-btn.is-primary {
+    background: var(--ng-accent);
+    border-color: transparent;
+    color: var(--ng-accent-fg);
+    font-weight: 600;
+  }
+
+  .ng-mini-btn.is-primary:hover:not(:disabled) {
+    background: var(--ng-accent-hover);
+    border-color: transparent;
+  }
+
+  .ng-community-link {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
     color: var(--ng-link);
     text-decoration: none;
+    font-size: 11px;
     font-weight: 500;
     border-radius: 4px;
-    transition: color 100ms ease;
   }
 
   .ng-community-link:hover {
-    color: var(--ng-fg);
     text-decoration: underline;
   }
 
@@ -600,7 +837,7 @@ const POPOVER_CSS = `
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    padding-top: 8px;
+    padding-top: 7px;
     border-top: 1px solid var(--ng-border);
   }
 
@@ -614,9 +851,9 @@ const POPOVER_CSS = `
     border: 1px solid transparent;
     background: transparent;
     color: var(--ng-danger);
-    font-size: 11.5px;
+    font-size: 11px;
     font-weight: 500;
-    padding: 4px 7px;
+    padding: 3px 7px;
     border-radius: 5px;
     cursor: pointer;
     transition: background-color 110ms ease, transform 90ms ease-out;
@@ -627,11 +864,18 @@ const POPOVER_CSS = `
   }
 
   .ng-clear-btn:active:not(:disabled) {
-    transform: scale(0.96);
+    transform: scale(0.97);
   }
 `;
 
 function detectYouTubeDarkMode(): boolean {
+  const ngTheme = document.documentElement.dataset.ngTheme;
+  if (ngTheme === 'dark') {
+    return true;
+  }
+  if (ngTheme === 'light') {
+    return false;
+  }
   if (
     document.documentElement.hasAttribute('dark') ||
     Boolean(document.querySelector('ytd-app[dark], ytm-app[dark], body[dark]'))
@@ -647,6 +891,336 @@ function detectYouTubeDarkMode(): boolean {
   return window.matchMedia('(prefers-color-scheme: dark)').matches;
 }
 
+interface PopoverSelectOption {
+  value: string;
+  label: string;
+}
+
+interface PopoverSelectHandle {
+  root: HTMLDivElement;
+  button: HTMLButtonElement;
+  listbox: HTMLDivElement;
+  get value(): string;
+  set value(nextValue: string);
+  get disabled(): boolean;
+  set disabled(nextDisabled: boolean);
+  updateOptionLabel: (value: string, label: string) => void;
+  closeMenu: (restoreFocus?: boolean) => void;
+  isMenuOpen: () => boolean;
+  addEventListener: (type: 'change', listener: () => void) => void;
+}
+
+function createPopoverSelect(config: {
+  id?: string;
+  ariaLabel?: string;
+  variant: 'compact' | 'form';
+  theme: 'light' | 'dark';
+  shadow: ShadowRoot;
+  options: PopoverSelectOption[];
+  initialValue: string;
+  onBeforeOpen?: (self: PopoverSelectHandle) => void;
+}): PopoverSelectHandle {
+  const options: PopoverSelectOption[] = config.options.map((opt) => ({
+    value: opt.value,
+    label: opt.label,
+  }));
+  let currentValue = options.some((o) => o.value === config.initialValue)
+    ? config.initialValue
+    : options[0]?.value ?? '';
+  let isOpen = false;
+  let highlightedIndex = Math.max(
+    0,
+    options.findIndex((o) => o.value === currentValue),
+  );
+  const changeListeners = new Set<() => void>();
+
+  const root = document.createElement('div');
+  root.className = 'ng-pop-select-root';
+  root.dataset.variant = config.variant;
+
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'ng-pop-select-btn';
+  button.dataset.variant = config.variant;
+  if (config.id) button.id = config.id;
+  if (config.ariaLabel) button.setAttribute('aria-label', config.ariaLabel);
+  button.setAttribute('aria-haspopup', 'listbox');
+  button.setAttribute('aria-expanded', 'false');
+
+  const labelEl = document.createElement('span');
+  labelEl.className = 'ng-pop-select-label';
+  const caretEl = document.createElement('span');
+  caretEl.className = 'ng-pop-select-caret';
+  caretEl.appendChild(createPhosphorSvg('caret-up-down', 12));
+  button.append(labelEl, caretEl);
+  root.appendChild(button);
+
+  const listbox = document.createElement('div');
+  listbox.className = 'ng-pop-menu';
+  listbox.dataset.theme = config.theme;
+  listbox.setAttribute('role', 'listbox');
+  if (config.ariaLabel) listbox.setAttribute('aria-label', config.ariaLabel);
+  listbox.tabIndex = -1;
+
+  let optionEls: HTMLButtonElement[] = [];
+
+  const syncButtonDisplay = () => {
+    const matched = options.find((o) => o.value === currentValue) ?? options[0];
+    const displayText = matched?.label ?? '';
+    labelEl.textContent = displayText;
+    button.title = displayText;
+  };
+
+  const syncHighlightState = () => {
+    for (let i = 0; i < optionEls.length; i++) {
+      optionEls[i]!.dataset.highlighted = i === highlightedIndex ? 'true' : 'false';
+    }
+  };
+
+  const closeMenu = (restoreFocus = false) => {
+    if (!isOpen && !listbox.parentElement) return;
+    isOpen = false;
+    listbox.remove();
+    button.setAttribute('aria-expanded', 'false');
+    if (restoreFocus && button.isConnected) {
+      button.focus({ preventScroll: true });
+    }
+  };
+
+  const selectIndex = (index: number) => {
+    const opt = options[index];
+    if (!opt) return;
+    const changed = opt.value !== currentValue;
+    currentValue = opt.value;
+    syncButtonDisplay();
+    closeMenu(true);
+    if (changed) {
+      for (const listener of changeListeners) {
+        listener();
+      }
+    }
+  };
+
+  const buildOptions = () => {
+    optionEls = [];
+    const nodes: HTMLButtonElement[] = [];
+    for (let i = 0; i < options.length; i++) {
+      const opt = options[i]!;
+      const optBtn = document.createElement('button');
+      optBtn.type = 'button';
+      optBtn.className = 'ng-pop-option';
+      optBtn.setAttribute('role', 'option');
+      optBtn.tabIndex = -1;
+      const selected = opt.value === currentValue;
+      optBtn.setAttribute('aria-selected', selected ? 'true' : 'false');
+      optBtn.dataset.highlighted = i === highlightedIndex ? 'true' : 'false';
+
+      const optLabel = document.createElement('span');
+      optLabel.className = 'ng-pop-option-label';
+      optLabel.textContent = opt.label;
+
+      const optCheck = document.createElement('span');
+      optCheck.className = 'ng-pop-option-check';
+      optCheck.appendChild(createPhosphorSvg('check', 13));
+
+      optBtn.append(optLabel, optCheck);
+      optBtn.addEventListener('mouseenter', () => {
+        highlightedIndex = i;
+        syncHighlightState();
+      });
+      optBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        selectIndex(i);
+      });
+
+      optionEls.push(optBtn);
+      nodes.push(optBtn);
+    }
+    listbox.replaceChildren(...nodes);
+  };
+
+  const openMenu = () => {
+    if (button.disabled || isOpen) return;
+    config.onBeforeOpen?.(handle);
+    isOpen = true;
+    highlightedIndex = Math.max(
+      0,
+      options.findIndex((o) => o.value === currentValue),
+    );
+    buildOptions();
+
+    listbox.style.visibility = 'hidden';
+    listbox.style.top = '0px';
+    listbox.style.left = '0px';
+    config.shadow.appendChild(listbox);
+
+    const btnRect = button.getBoundingClientRect();
+    const menuWidth = Math.min(window.innerWidth - 24, Math.max(btnRect.width, 190));
+    let left = btnRect.left;
+    if (left + menuWidth > window.innerWidth - 12) {
+      left = Math.max(12, btnRect.right - menuWidth);
+    }
+    left = Math.max(12, left);
+
+    listbox.style.width = `${Math.round(menuWidth)}px`;
+    listbox.style.maxHeight = '220px';
+
+    const spaceBelow = Math.max(0, window.innerHeight - btnRect.bottom - 12);
+    const spaceAbove = Math.max(0, btnRect.top - 12);
+    const naturalHeight = Math.min(220, listbox.scrollHeight + 2);
+
+    if (naturalHeight <= spaceBelow || spaceBelow >= spaceAbove) {
+      const maxHeight = Math.max(100, Math.min(220, spaceBelow));
+      const top = Math.max(
+        12,
+        Math.min(
+          btnRect.bottom + 4,
+          window.innerHeight - Math.min(naturalHeight, maxHeight) - 12,
+        ),
+      );
+      listbox.style.top = `${Math.round(top)}px`;
+      listbox.style.maxHeight = `${Math.round(maxHeight)}px`;
+      listbox.style.setProperty('--ng-menu-origin', 'top left');
+    } else {
+      const maxHeight = Math.max(100, Math.min(220, spaceAbove));
+      const usedHeight = Math.min(naturalHeight, maxHeight);
+      const top = Math.max(12, btnRect.top - usedHeight - 4);
+      listbox.style.top = `${Math.round(top)}px`;
+      listbox.style.maxHeight = `${Math.round(maxHeight)}px`;
+      listbox.style.setProperty('--ng-menu-origin', 'bottom left');
+    }
+
+    listbox.style.left = `${Math.round(left)}px`;
+    listbox.style.visibility = '';
+    button.setAttribute('aria-expanded', 'true');
+
+    optionEls[highlightedIndex]?.scrollIntoView({ block: 'nearest' });
+    listbox.focus({ preventScroll: true });
+  };
+
+  button.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (isOpen) {
+      closeMenu(false);
+    } else {
+      openMenu();
+    }
+  });
+
+  button.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      e.stopPropagation();
+      if (!isOpen) {
+        openMenu();
+      }
+    }
+  });
+
+  listbox.addEventListener('click', (e) => {
+    e.stopPropagation();
+  });
+
+  listbox.addEventListener('keydown', (e) => {
+    if (options.length === 0) return;
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      e.stopPropagation();
+      highlightedIndex = (highlightedIndex + 1) % options.length;
+      syncHighlightState();
+      optionEls[highlightedIndex]?.scrollIntoView({ block: 'nearest' });
+      return;
+    }
+    if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      e.stopPropagation();
+      highlightedIndex = (highlightedIndex - 1 + options.length) % options.length;
+      syncHighlightState();
+      optionEls[highlightedIndex]?.scrollIntoView({ block: 'nearest' });
+      return;
+    }
+    if (e.key === 'Home') {
+      e.preventDefault();
+      e.stopPropagation();
+      highlightedIndex = 0;
+      syncHighlightState();
+      optionEls[highlightedIndex]?.scrollIntoView({ block: 'nearest' });
+      return;
+    }
+    if (e.key === 'End') {
+      e.preventDefault();
+      e.stopPropagation();
+      highlightedIndex = options.length - 1;
+      syncHighlightState();
+      optionEls[highlightedIndex]?.scrollIntoView({ block: 'nearest' });
+      return;
+    }
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      e.stopPropagation();
+      selectIndex(highlightedIndex);
+      return;
+    }
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      closeMenu(true);
+      return;
+    }
+    if (e.key === 'Tab') {
+      closeMenu(false);
+    }
+  });
+
+  syncButtonDisplay();
+
+  const handle: PopoverSelectHandle = {
+    root,
+    button,
+    listbox,
+    get value() {
+      return currentValue;
+    },
+    set value(nextValue: string) {
+      if (!options.some((o) => o.value === nextValue)) return;
+      currentValue = nextValue;
+      syncButtonDisplay();
+      if (isOpen) {
+        highlightedIndex = Math.max(
+          0,
+          options.findIndex((o) => o.value === currentValue),
+        );
+        buildOptions();
+      }
+    },
+    get disabled() {
+      return button.disabled;
+    },
+    set disabled(nextDisabled: boolean) {
+      button.disabled = nextDisabled;
+      if (nextDisabled && isOpen) {
+        closeMenu(false);
+      }
+    },
+    updateOptionLabel(value: string, label: string) {
+      const target = options.find((o) => o.value === value);
+      if (!target) return;
+      target.label = label;
+      syncButtonDisplay();
+      if (isOpen) {
+        buildOptions();
+      }
+    },
+    closeMenu,
+    isMenuOpen: () => isOpen,
+    addEventListener(_type: 'change', listener: () => void) {
+      changeListeners.add(listener);
+    },
+  };
+
+  return handle;
+}
+
 export class InPagePopoverManager {
   private host: HTMLDivElement | null = null;
   private shadow: ShadowRoot | null = null;
@@ -654,6 +1228,7 @@ export class InPagePopoverManager {
   private scrollHandler: ((e: Event) => void) | null = null;
   private resizeHandler: (() => void) | null = null;
   private fullscreenHandler: (() => void) | null = null;
+  private closeOpenSelects: (() => void) | null = null;
   private closeTimer: number | null = null;
   private lastAnchor: HTMLElement | null = null;
   private openToken = 0;
@@ -712,6 +1287,7 @@ export class InPagePopoverManager {
       window.clearTimeout(this.closeTimer);
       this.closeTimer = null;
     }
+    this.closeOpenSelects = null;
     this.removeListeners();
     if (this.shadow) {
       const style = this.shadow.querySelector('style');
@@ -722,6 +1298,7 @@ export class InPagePopoverManager {
 
   public close(restoreFocus = false): void {
     this.openToken++;
+    this.closeOpenSelects?.();
     if (this.closeTimer !== null) {
       window.clearTimeout(this.closeTimer);
       this.closeTimer = null;
@@ -755,6 +1332,16 @@ export class InPagePopoverManager {
 
     const shadow = this.ensureHost();
     const isDark = detectYouTubeDarkMode();
+    const themeName: 'light' | 'dark' = isDark ? 'dark' : 'light';
+    const selectHandles: PopoverSelectHandle[] = [];
+    this.closeOpenSelects = () => {
+      for (const h of selectHandles) h.closeMenu(false);
+    };
+    const closeOtherSelects = (except: PopoverSelectHandle) => {
+      for (const h of selectHandles) {
+        if (h !== except) h.closeMenu(false);
+      }
+    };
 
     const backdrop = document.createElement('div');
     backdrop.className = 'ng-backdrop';
@@ -765,12 +1352,26 @@ export class InPagePopoverManager {
 
     const panel = document.createElement('div');
     panel.className = 'ng-panel';
-    panel.dataset.theme = isDark ? 'dark' : 'light';
+    panel.dataset.theme = themeName;
     panel.setAttribute('role', 'dialog');
     panel.setAttribute('aria-modal', 'true');
     panel.setAttribute('aria-label', 'NoiseGate Channel Controls');
     panel.tabIndex = -1;
-    panel.addEventListener('click', (e) => e.stopPropagation());
+    panel.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const targetNode = e.target as Node | null;
+      for (const h of selectHandles) {
+        if (
+          h.isMenuOpen() &&
+          (!targetNode || (!h.root.contains(targetNode) && !h.listbox.contains(targetNode)))
+        ) {
+          h.closeMenu(false);
+        }
+      }
+    });
+    panel.addEventListener('scroll', () => {
+      for (const h of selectHandles) h.closeMenu(false);
+    });
 
     const header = document.createElement('div');
     header.className = 'ng-header';
@@ -789,21 +1390,6 @@ export class InPagePopoverManager {
       ctx.ref.channelId ||
       'YouTube Channel';
     titleRow.appendChild(nameEl);
-
-    if (ctx.decision.action !== 'none') {
-      const stateTag = document.createElement('span');
-      stateTag.className = 'ng-state-tag';
-      const stateAccent =
-        ctx.decision.action === 'allow'
-          ? isDark
-            ? '#34d399'
-            : '#065f46'
-          : getCategoryMeta(ctx.decision.category).accentColor;
-      stateTag.style.setProperty('--state-accent', stateAccent);
-      stateTag.textContent =
-        ctx.decision.action === 'allow' ? 'Trusted' : ctx.decision.primaryLabel;
-      titleRow.appendChild(stateTag);
-    }
 
     const metaParts: string[] = [];
     const dispHandle = formatHandle(ctx.ref.handle);
@@ -846,30 +1432,60 @@ export class InPagePopoverManager {
       : 'Channel Topic';
     topicLeft.appendChild(topicTxt);
 
-    const topicSelect = document.createElement('select');
-    topicSelect.className = 'ng-profile-topic-select';
-    topicSelect.setAttribute('aria-label', 'Assign channel topic locally');
-
-    const autoOpt = document.createElement('option');
-    autoOpt.value = '';
     const autoLabel = ctx.decision.topics[0]
       ? `Auto (${TOPICS[ctx.decision.topics[0]]?.shortLabel ?? ctx.decision.topics[0]})`
       : 'Auto / None';
-    autoOpt.textContent = autoLabel;
-    topicSelect.appendChild(autoOpt);
-
     const currentTopic = ctx.decision.topics[0] ?? '';
-    for (const topic of TOPIC_LIST) {
-      const opt = document.createElement('option');
-      opt.value = topic.id;
-      opt.textContent = topic.label;
-      if (topic.id === currentTopic) opt.selected = true;
-      topicSelect.appendChild(opt);
-    }
+    const topicSelect = createPopoverSelect({
+      ariaLabel: 'Assign channel topic locally',
+      variant: 'compact',
+      theme: themeName,
+      shadow,
+      options: [
+        { value: '', label: autoLabel },
+        ...TOPIC_LIST.map((topic) => ({ value: topic.id, label: topic.label })),
+      ],
+      initialValue: currentTopic,
+      onBeforeOpen: closeOtherSelects,
+    });
+    selectHandles.push(topicSelect);
 
     topicRow.appendChild(topicLeft);
-    topicRow.appendChild(topicSelect);
+    topicRow.appendChild(topicSelect.root);
     statusGroup.appendChild(topicRow);
+
+    const monetizeRow = document.createElement('div');
+    monetizeRow.className = 'ng-profile-row';
+    const monetizeLeft = document.createElement('div');
+    monetizeLeft.className = 'ng-profile-left';
+    monetizeLeft.appendChild(createPhosphorSvg('currency-circle-dollar', 13));
+    const monetizeLabel = document.createElement('span');
+    monetizeLabel.textContent = 'Monetization';
+    monetizeLeft.appendChild(monetizeLabel);
+
+    const isMonetized =
+      ctx.decision.monetizationStatus === 'monetized' ||
+      hasObservedYppSignals(ctx.decision.observedYppSignals);
+    const isNotMonetized =
+      !isMonetized && ctx.decision.monetizationStatus === 'not-monetized';
+    const monetizeSummary = formatMonetizationSummary(
+      ctx.decision.observedYppSignals,
+      ctx.decision.monetizationInspected,
+      ctx.decision.monetizationStatus,
+    );
+
+    const monetizeBadge = document.createElement('span');
+    monetizeBadge.className = 'ng-monetize-status';
+    monetizeBadge.dataset.status = isMonetized
+      ? 'monetized'
+      : isNotMonetized
+        ? 'not-monetized'
+        : 'unknown';
+    monetizeBadge.textContent = monetizeSummary;
+
+    monetizeRow.appendChild(monetizeLeft);
+    monetizeRow.appendChild(monetizeBadge);
+    statusGroup.appendChild(monetizeRow);
 
     if (
       ctx.decision.listMatches.length > 0 ||
@@ -881,7 +1497,7 @@ export class InPagePopoverManager {
       if (ctx.decision.hasOfficialDisclosure) {
         const item = document.createElement('div');
         item.className = 'ng-signal-item';
-        item.style.setProperty('--item-accent', isDark ? '#38bdf8' : '#0284c7');
+        item.style.setProperty('--item-accent', isDark ? '#0a84ff' : '#0071e3');
 
         const head = document.createElement('div');
         head.className = 'ng-signal-head';
@@ -943,98 +1559,53 @@ export class InPagePopoverManager {
 
     body.appendChild(statusGroup);
 
-    const hasYpp = hasObservedYppSignals(ctx.decision.observedYppSignals);
-    const monetizeBox = document.createElement('div');
-    monetizeBox.className = hasYpp ? 'ng-monetization-box is-positive' : 'ng-monetization-box';
-
-    const monetizeHead = document.createElement('div');
-    monetizeHead.className = 'ng-monetization-head';
-    monetizeHead.appendChild(createPhosphorSvg('currency-circle-dollar', 14));
-    const monetizeTitle = document.createElement('span');
-    monetizeTitle.textContent = formatMonetizationSummary(
-      ctx.decision.observedYppSignals,
-      ctx.decision.monetizationInspected,
-    );
-    monetizeHead.appendChild(monetizeTitle);
-    monetizeBox.appendChild(monetizeHead);
-
-    if (hasYpp) {
-      const featuresRow = document.createElement('div');
-      featuresRow.className = 'ng-ypp-features';
-      for (const sig of ctx.decision.observedYppSignals) {
-        const tag = document.createElement('span');
-        tag.className = 'ng-ypp-feature-tag';
-        tag.textContent = YPP_SIGNAL_LABELS[sig] ?? sig;
-        featuresRow.appendChild(tag);
-      }
-      monetizeBox.appendChild(featuresRow);
-    } else {
-      const monetizeSub = document.createElement('div');
-      monetizeSub.className = 'ng-monetization-sub';
-      monetizeSub.textContent = ctx.decision.monetizationInspected
-        ? 'YPP features not shown on this view'
-        : 'Open a Watch or Channel page to inspect YPP features';
-      monetizeBox.appendChild(monetizeSub);
-    }
-
-    if (ctx.decision.hasPaidPromotion) {
-      const promoRow = document.createElement('div');
-      promoRow.className = 'ng-promo-row';
-      promoRow.appendChild(createPhosphorSvg('megaphone', 13));
-      const promoTxt = document.createElement('span');
-      promoTxt.textContent = 'Paid promotion disclosed by creator';
-      promoRow.appendChild(promoTxt);
-      monetizeBox.appendChild(promoRow);
-    }
-
-    body.appendChild(monetizeBox);
-
     const defaultCategory: CategoryId =
       ctx.decision.origin === 'local' &&
       SELECTABLE_CATEGORIES.some((c) => c.id === ctx.decision.category)
         ? (ctx.decision.category as CategoryId)
         : 'ai-synthetic';
 
-    const fieldGroup = document.createElement('div');
-    fieldGroup.className = 'ng-field-group';
+    const fieldGrid = document.createElement('div');
+    fieldGrid.className = 'ng-field-grid';
 
     const catField = document.createElement('div');
     catField.className = 'ng-field';
     const catLabel = document.createElement('label');
     catLabel.className = 'ng-field-label';
     catLabel.htmlFor = 'ng-pop-category';
-    catLabel.textContent = 'Rule category';
-    const catSelect = document.createElement('select');
-    catSelect.id = 'ng-pop-category';
-    catSelect.className = 'ng-select';
-    for (const cat of SELECTABLE_CATEGORIES) {
-      const opt = document.createElement('option');
-      opt.value = cat.id;
-      opt.textContent = cat.label;
-      if (cat.id === defaultCategory) opt.selected = true;
-      catSelect.appendChild(opt);
-    }
+    catLabel.textContent = 'Category';
+    const catSelect = createPopoverSelect({
+      id: 'ng-pop-category',
+      ariaLabel: 'Category',
+      variant: 'form',
+      theme: themeName,
+      shadow,
+      options: SELECTABLE_CATEGORIES.map((cat) => ({ value: cat.id, label: cat.label })),
+      initialValue: defaultCategory,
+      onBeforeOpen: closeOtherSelects,
+    });
+    selectHandles.push(catSelect);
     catField.appendChild(catLabel);
-    catField.appendChild(catSelect);
+    catField.appendChild(catSelect.root);
 
     const noteField = document.createElement('div');
     noteField.className = 'ng-field';
     const noteLabel = document.createElement('label');
     noteLabel.className = 'ng-field-label';
     noteLabel.htmlFor = 'ng-pop-note';
-    noteLabel.textContent = 'Local note';
+    noteLabel.textContent = 'Note';
     const noteInput = document.createElement('input');
     noteInput.id = 'ng-pop-note';
     noteInput.type = 'text';
     noteInput.className = 'ng-input';
-    noteInput.placeholder = 'Optional note stored locally';
+    noteInput.placeholder = 'Optional note';
     noteInput.maxLength = 180;
     noteInput.value = ctx.decision.origin === 'local' ? ctx.decision.note ?? '' : '';
     noteField.appendChild(noteLabel);
     noteField.appendChild(noteInput);
 
-    fieldGroup.appendChild(catField);
-    fieldGroup.appendChild(noteField);
+    fieldGrid.appendChild(catField);
+    fieldGrid.appendChild(noteField);
 
     const actionsSection = document.createElement('div');
     const secRow = document.createElement('div');
@@ -1132,11 +1703,11 @@ export class InPagePopoverManager {
       accentDark: string;
       accentLight: string;
     }> = [
-      { id: 'pass', label: 'Pass', icon: 'check', accentDark: '#e2e8f0', accentLight: '#0f172a' },
+      { id: 'pass', label: 'Pass', icon: 'check', accentDark: '#f5f5f7', accentLight: '#1d1d1f' },
       { id: 'label', label: 'Label', icon: 'tag', accentDark: '#fbbf24', accentLight: '#b45309' },
       { id: 'dim', label: 'Dim', icon: 'eye-slash', accentDark: '#fb923c', accentLight: '#c2410c' },
-      { id: 'hide', label: 'Hide', icon: 'prohibit', accentDark: '#f87171', accentLight: '#b91c1c' },
-      { id: 'allow', label: 'Trust', icon: 'shield-check', accentDark: '#34d399', accentLight: '#065f46' },
+      { id: 'hide', label: 'Hide', icon: 'prohibit', accentDark: '#ff453a', accentLight: '#d93025' },
+      { id: 'allow', label: 'Trust', icon: 'shield-check', accentDark: '#30d158', accentLight: '#15803d' },
     ];
 
     for (const def of segmentDefs) {
@@ -1155,7 +1726,7 @@ export class InPagePopoverManager {
         btn.dataset.active = 'true';
       }
       btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
-      btn.appendChild(createPhosphorSvg(def.icon, 15));
+      btn.appendChild(createPhosphorSvg(def.icon, 14));
       const span = document.createElement('span');
       span.textContent = def.label;
       btn.appendChild(span);
@@ -1172,7 +1743,7 @@ export class InPagePopoverManager {
 
     actionsSection.appendChild(segmentedBar);
     body.appendChild(actionsSection);
-    body.appendChild(fieldGroup);
+    body.appendChild(fieldGrid);
 
     const allObservableSignals: ObservableSignalId[] = [...ctx.decision.observedYppSignals];
     if (ctx.decision.hasPaidPromotion) {
@@ -1192,43 +1763,182 @@ export class InPagePopoverManager {
       ? `https://github.com/${ctx.submissionRepo!.trim()}/issues/new?template=correction.yml`
       : DEFAULT_CORRECTION_ISSUE_URL;
 
+    const appealBase = hasConfiguredSlug
+      ? `https://github.com/${ctx.submissionRepo!.trim()}/issues/new?template=appeal.yml`
+      : DEFAULT_APPEAL_ISSUE_URL;
+
+    let activeStance: 'positive' | 'negative' =
+      getCategoryMeta(catSelect.value).stance === 'positive' ||
+      ctx.decision.action === 'allow'
+        ? 'positive'
+        : 'negative';
+
     let suggestLink: HTMLAnchorElement | null = null;
-    const computeSuggestHref = (activeTopics: TopicId[]) =>
-      buildGitHubSubmissionUrl(firstListSubmission ?? repoBase, ctx.ref, {
+    const computeActiveTopics = () => {
+      const selectedTopic = topicSelect.value as TopicId | '';
+      return selectedTopic ? [selectedTopic] : ctx.decision.topics;
+    };
+
+    const computeActiveCategory = () => {
+      const selectedMeta = getCategoryMeta(catSelect.value);
+      if (activeStance === 'positive') {
+        return selectedMeta.stance === 'positive'
+          ? catSelect.value
+          : 'verified-independent';
+      }
+      return selectedMeta.stance === 'positive'
+        ? 'ai-synthetic'
+        : catSelect.value;
+    };
+
+    const computeSuggestHref = (activeTopics: TopicId[]) => {
+      const activeCategory = computeActiveCategory();
+      return buildGitHubSubmissionUrl(firstListSubmission ?? repoBase, ctx.ref, {
         topics: activeTopics,
         yppSignals: allObservableSignals,
         rawYouTubeCategory: ctx.decision.rawYouTubeCategory,
+        category: activeCategory,
+        targetList: resolveSubmissionTargetList(
+          activeCategory,
+          activeTopics.length > 0 || Boolean(ctx.decision.rawYouTubeCategory),
+          activeTopics,
+        ),
+        note: noteInput.value.trim() || undefined,
         template: 'channel-entry.yml',
       });
+    };
 
-    const suggestHref = computeSuggestHref(ctx.decision.topics);
+    const syncCommunityLinks = () => {
+      if (suggestLink) {
+        const updatedHref = computeSuggestHref(computeActiveTopics());
+        if (updatedHref) suggestLink.href = updatedHref;
+      }
+    };
+
+    const suggestHref = computeSuggestHref(computeActiveTopics());
+
+    const FIXED_APPEAL_LIST_IDS = new Set([
+      'ai-slop-blocklist',
+      'verified-creators',
+      'verified-education',
+    ]);
+    const isAppealList = ctx.decision.listMatches.some(
+      (m) =>
+        FIXED_APPEAL_LIST_IDS.has(m.listId) ||
+        Boolean(m.removalUrl?.includes('appeal.yml')),
+    );
 
     const correctionTarget =
       firstListRemoval ??
-      (ctx.decision.listMatches.some((m) => m.submissionUrl)
-        ? correctionBase
-        : undefined);
+      (isAppealList
+        ? appealBase
+        : ctx.decision.listMatches.some((m) => m.submissionUrl)
+          ? correctionBase
+          : undefined);
+
+    const correctionTemplate: 'appeal.yml' | 'correction.yml' = isAppealList
+      ? 'appeal.yml'
+      : 'correction.yml';
 
     const correctionHref = correctionTarget
       ? buildGitHubSubmissionUrl(correctionTarget, ctx.ref, {
-          topics: ctx.decision.topics,
+          topics: computeActiveTopics(),
           yppSignals: allObservableSignals,
-          template: 'correction.yml',
+          template: correctionTemplate,
         })
       : undefined;
 
     if (suggestHref) {
-      const commRow = document.createElement('div');
-      commRow.className = 'ng-community-row';
+      const commBox = document.createElement('div');
+      commBox.className = 'ng-community-row';
+
+      const commHead = document.createElement('div');
+      commHead.className = 'ng-community-head';
+
+      const commTitle = document.createElement('span');
+      commTitle.className = 'ng-community-title';
+      commTitle.textContent = 'Community Report';
+
+      const stanceGroup = document.createElement('div');
+      stanceGroup.className = 'ng-stance-group';
+      stanceGroup.setAttribute('role', 'group');
+      stanceGroup.setAttribute('aria-label', 'Report stance');
+
+      const posBtn = document.createElement('button');
+      posBtn.type = 'button';
+      posBtn.className = 'ng-stance-btn';
+      posBtn.textContent = 'Positive';
+
+      const negBtn = document.createElement('button');
+      negBtn.type = 'button';
+      negBtn.className = 'ng-stance-btn';
+      negBtn.textContent = 'Negative';
+
+      const syncStanceButtons = () => {
+        posBtn.dataset.active = activeStance === 'positive' ? 'true' : 'false';
+        negBtn.dataset.active = activeStance === 'negative' ? 'true' : 'false';
+        syncCommunityLinks();
+      };
+
+      posBtn.addEventListener('click', () => {
+        activeStance = 'positive';
+        catSelect.value = 'verified-independent';
+        syncStanceButtons();
+      });
+      negBtn.addEventListener('click', () => {
+        activeStance = 'negative';
+        if (getCategoryMeta(catSelect.value).stance === 'positive') {
+          catSelect.value = 'ai-synthetic';
+        }
+        syncStanceButtons();
+      });
+
+      stanceGroup.appendChild(posBtn);
+      stanceGroup.appendChild(negBtn);
+      commHead.appendChild(commTitle);
+      commHead.appendChild(stanceGroup);
+      commBox.appendChild(commHead);
+
+      const commActions = document.createElement('div');
+      commActions.className = 'ng-community-actions';
 
       suggestLink = document.createElement('a');
-      suggestLink.className = 'ng-community-link';
+      suggestLink.className = 'ng-mini-btn is-primary';
       suggestLink.href = suggestHref;
       suggestLink.target = '_blank';
       suggestLink.rel = 'noopener noreferrer';
       suggestLink.appendChild(createPhosphorSvg('git-branch', 12));
-      suggestLink.appendChild(document.createTextNode('Suggest metadata on GitHub'));
-      commRow.appendChild(suggestLink);
+      suggestLink.appendChild(document.createTextNode('Submit on GitHub'));
+      commActions.appendChild(suggestLink);
+
+      const copyJsonBtn = document.createElement('button');
+      copyJsonBtn.type = 'button';
+      copyJsonBtn.className = 'ng-mini-btn';
+      copyJsonBtn.appendChild(createPhosphorSvg('copy', 12));
+      const copyJsonLabel = document.createElement('span');
+      copyJsonLabel.textContent = 'Copy JSON';
+      copyJsonBtn.appendChild(copyJsonLabel);
+      copyJsonBtn.addEventListener('click', async () => {
+        const snippet = buildChannelSnippetJsonV2(ctx.ref, {
+          stance: activeStance,
+          category: computeActiveCategory(),
+          topics: computeActiveTopics(),
+          signals: allObservableSignals,
+          note: noteInput.value.trim() || undefined,
+        });
+        try {
+          await navigator.clipboard.writeText(snippet);
+          copyJsonLabel.textContent = 'Copied!';
+          window.setTimeout(() => {
+            if (this.openToken === myToken) {
+              copyJsonLabel.textContent = 'Copy JSON';
+            }
+          }, 1500);
+        } catch {
+          statusText.textContent = 'Clipboard unavailable';
+        }
+      });
+      commActions.appendChild(copyJsonBtn);
 
       if (correctionHref && ctx.decision.listMatches.length > 0) {
         const corrLink = document.createElement('a');
@@ -1236,11 +1946,26 @@ export class InPagePopoverManager {
         corrLink.href = correctionHref;
         corrLink.target = '_blank';
         corrLink.rel = 'noopener noreferrer';
-        corrLink.appendChild(document.createTextNode('Request correction'));
-        commRow.appendChild(corrLink);
+        corrLink.appendChild(
+          document.createTextNode(isAppealList ? 'Appeal / Correction' : 'Correction'),
+        );
+        commActions.appendChild(corrLink);
       }
 
-      body.appendChild(commRow);
+      commBox.appendChild(commActions);
+      body.appendChild(commBox);
+
+      catSelect.addEventListener('change', () => {
+        const stance = getCategoryMeta(catSelect.value).stance;
+        if (stance === 'positive') {
+          activeStance = 'positive';
+        } else if (stance === 'negative') {
+          activeStance = 'negative';
+        }
+        syncStanceButtons();
+      });
+      noteInput.addEventListener('input', syncCommunityLinks);
+      syncStanceButtons();
     }
 
     topicSelect.addEventListener('change', async () => {
@@ -1252,12 +1977,9 @@ export class InPagePopoverManager {
         await ctx.onUpdateTopics(ctx.ref, nextTopics);
         if (this.openToken === myToken) {
           if (val && Object.hasOwn(TOPICS, val)) {
-            autoOpt.textContent = `Auto (${TOPICS[val].shortLabel})`;
+            topicSelect.updateOptionLabel('', `Auto (${TOPICS[val].shortLabel})`);
           }
-          if (suggestLink) {
-            const updatedHref = computeSuggestHref(nextTopics ?? ctx.decision.topics);
-            if (updatedHref) suggestLink.href = updatedHref;
-          }
+          syncCommunityLinks();
           statusText.textContent = val ? 'Topic set locally' : 'Topic set to auto';
         }
       } catch {
@@ -1294,7 +2016,7 @@ export class InPagePopoverManager {
     const rect = ctx.anchor.getBoundingClientRect();
     const measured = panel.getBoundingClientRect();
     const panelWidth = Math.max(260, measured.width || 348);
-    const panelHeight = Math.max(200, measured.height || 380);
+    const panelHeight = Math.max(200, measured.height || 360);
 
     let originX: 'left' | 'right' = 'right';
     let left = rect.right - panelWidth;
@@ -1316,7 +2038,13 @@ export class InPagePopoverManager {
 
     if (panelHeight <= spaceBelow || spaceBelow >= spaceAbove) {
       originY = 'top';
-      top = Math.max(12, Math.min(rect.bottom + 6, window.innerHeight - Math.min(panelHeight, window.innerHeight - 24) - 12));
+      top = Math.max(
+        12,
+        Math.min(
+          rect.bottom + 6,
+          window.innerHeight - Math.min(panelHeight, window.innerHeight - 24) - 12,
+        ),
+      );
       maxHeight = Math.max(180, window.innerHeight - top - 12);
     } else {
       originY = 'bottom';
@@ -1354,6 +2082,13 @@ export class InPagePopoverManager {
 
     this.keydownHandler = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        const openSelect = selectHandles.find((h) => h.isMenuOpen());
+        if (openSelect) {
+          e.preventDefault();
+          e.stopPropagation();
+          openSelect.closeMenu(true);
+          return;
+        }
         e.preventDefault();
         e.stopPropagation();
         this.close(true);
@@ -1361,9 +2096,13 @@ export class InPagePopoverManager {
       }
 
       if (e.key === 'Tab') {
+        const openSelect = selectHandles.find((h) => h.isMenuOpen());
+        if (openSelect) {
+          openSelect.closeMenu(true);
+        }
         const focusables = Array.from(
           panel.querySelectorAll<HTMLElement>(
-            'button:not([disabled]), select:not([disabled]), input:not([disabled]), a[href]',
+            'button:not([disabled]), input:not([disabled]), a[href]',
           ),
         );
         if (focusables.length > 0) {
@@ -1387,11 +2126,12 @@ export class InPagePopoverManager {
 
       if (e.ctrlKey || e.metaKey || e.altKey) return;
 
+      if (selectHandles.some((h) => h.isMenuOpen())) {
+        return;
+      }
+
       const activeInShadow = shadow.activeElement;
-      if (
-        activeInShadow instanceof HTMLInputElement ||
-        activeInShadow instanceof HTMLSelectElement
-      ) {
+      if (activeInShadow instanceof HTMLInputElement) {
         return;
       }
       if (e.key === '0') {

@@ -79,7 +79,7 @@ UC_x5XG1OV2P6uZZ5FSM9Ttw
     if (txtRes.ok) expect(txtRes.list.format).toBe('plaintext-aislist');
   });
 
-  it('parses open registry manifests safely', () => {
+  it('parses open registry manifests safely including optional tier metadata', () => {
     const entries = parseRegistryJson({
       lists: [
         {
@@ -90,6 +90,27 @@ UC_x5XG1OV2P6uZZ5FSM9Ttw
           defaultAction: 'pass',
           kind: 'topics',
           maintainer: 'zyniotech',
+          tier: 'core',
+        },
+        {
+          id: 'aislist-blocklist',
+          name: 'AiSList Blocklist',
+          description: 'Upstream blocklist',
+          url: 'https://raw.githubusercontent.com/Override92/AiSList/main/AiSList/aislist_blocklist.txt',
+          defaultAction: 'dim',
+          kind: 'community',
+          maintainer: 'Override92',
+          tier: 'advanced',
+        },
+        {
+          id: 'legacy-list',
+          name: 'Legacy List',
+          description: 'No tier field or unknown tier',
+          url: 'https://raw.githubusercontent.com/zyniotech/noisegate-lists/main/lists/verified-creators.json',
+          defaultAction: 'label',
+          kind: 'community',
+          maintainer: 'zyniotech',
+          tier: 'unknown-tier',
         },
         {
           id: 'bad-entry',
@@ -98,9 +119,12 @@ UC_x5XG1OV2P6uZZ5FSM9Ttw
         },
       ],
     });
-    expect(entries).toHaveLength(1);
+    expect(entries).toHaveLength(3);
     expect(entries[0]?.kind).toBe('topics');
     expect(entries[0]?.defaultAction).toBe('pass');
+    expect(entries[0]?.tier).toBe('core');
+    expect(entries[1]?.tier).toBe('advanced');
+    expect(entries[2]?.tier).toBeUndefined();
   });
 
   it('rejects HTML/CSS captive portal responses and unsafe prototype keys', () => {
