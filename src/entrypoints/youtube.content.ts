@@ -509,6 +509,51 @@ const INPAGE_CSS = `
     outline-offset: 1px;
   }
 
+  #channel-info:has(> .ng-signal-line),
+  #byline-container:has(> .ng-signal-line) {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+
+  #channel-info:has(> .ng-signal-line) ytd-channel-name,
+  #byline-container:has(> .ng-signal-line) ytd-channel-name {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+
+  #channel-info > .ng-signal-line,
+  #byline-container > .ng-signal-line {
+    margin-top: 0;
+    margin-left: 8px;
+    height: 20px;
+    padding: 2px 7px 2px 6px;
+    border-radius: 6px;
+    font-size: 11px;
+    line-height: 1.2;
+    gap: 5px;
+    align-self: center;
+    flex-shrink: 0;
+  }
+
+  #channel-info > .ng-signal-line .ng-status-dot,
+  #byline-container > .ng-signal-line .ng-status-dot {
+    width: 5px;
+    height: 5px;
+  }
+
+  #channel-info > .ng-signal-line .ng-signal-divider,
+  #byline-container > .ng-signal-line .ng-signal-divider {
+    height: 10px;
+  }
+
+  #channel-info > .ng-signal-line .ng-signal-evidence svg,
+  #byline-container > .ng-signal-line .ng-signal-evidence svg {
+    width: 11px;
+    height: 11px;
+  }
+
   .ng-yt-menu-item {
     display: flex;
     align-items: center;
@@ -1393,6 +1438,18 @@ export default defineContentScript({
     }
 
     function findMetadataHost(card: HTMLElement): HTMLElement | null {
+      if (
+        card.matches(
+          'ytd-video-renderer, ytd-grid-video-renderer, ytd-playlist-video-renderer',
+        )
+      ) {
+        const channelInfo = card.querySelector<HTMLElement>('#channel-info');
+        if (channelInfo) return channelInfo;
+        const byline = card.querySelector<HTMLElement>(
+          'ytd-video-meta-block #byline-container',
+        );
+        if (byline) return byline;
+      }
       const candidates = [
         'ytd-video-meta-block #metadata',
         'ytd-video-meta-block',
@@ -1511,9 +1568,9 @@ export default defineContentScript({
         line.title = `${decision.primaryLabel} (${decision.sourceName})`;
       }
 
-      if (!existing) {
-        const host = findMetadataHost(card);
-        host?.appendChild(line);
+      const host = findMetadataHost(card);
+      if (host && line.parentElement !== host) {
+        host.appendChild(line);
       }
     }
 

@@ -343,6 +343,15 @@ export function resolveSubmissionTargetList(
   topics?: TopicId[],
 ): string {
   const normalized = category?.trim().toLowerCase();
+  if (normalized === 'verified-education') {
+    return 'Verified Education & Science';
+  }
+  if (normalized === 'verified-creators') {
+    return 'Verified Creators';
+  }
+  if (normalized === 'topic-only' || normalized === 'topic-match') {
+    return 'Channel Topics';
+  }
   if (normalized === 'verified-independent') {
     if (topics?.includes('education') || topics?.includes('science')) {
       return 'Verified Education & Science';

@@ -707,9 +707,9 @@ const POPOVER_CSS = `
   .ng-community-row {
     display: flex;
     flex-direction: column;
-    gap: 7px;
-    padding: 8px 10px;
-    border-radius: 8px;
+    gap: 8px;
+    padding: 10px;
+    border-radius: 10px;
     border: 1px solid var(--ng-border);
     background: var(--ng-bg-subtle);
     font-size: 11px;
@@ -723,52 +723,104 @@ const POPOVER_CSS = `
   }
 
   .ng-community-title {
-    font-size: 10.5px;
+    font-size: 10px;
     font-weight: 600;
-    color: var(--ng-fg);
+    color: var(--ng-fg-dim);
     text-transform: uppercase;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.05em;
   }
 
   .ng-stance-group {
-    display: inline-flex;
+    display: inline-grid;
+    grid-template-columns: 1fr 1fr;
     align-items: center;
     gap: 2px;
     padding: 2px;
-    border-radius: 6px;
+    border-radius: 7px;
     border: 1px solid var(--ng-border);
     background: var(--ng-segment-track);
   }
 
   .ng-stance-btn {
     appearance: none;
-    border: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    border: 1px solid transparent;
     background: transparent;
     color: var(--ng-fg-muted);
-    font-size: 10.5px;
+    font-size: 11px;
     font-weight: 500;
-    padding: 3px 8px;
-    border-radius: 4px;
+    height: 24px;
+    padding: 0 9px;
+    border-radius: 5px;
     cursor: pointer;
-    transition: background-color 110ms ease, color 110ms ease, transform 90ms ease-out;
+    transition: background-color 110ms ease, border-color 110ms ease, color 110ms ease, transform 90ms ease-out;
+  }
+
+  .ng-stance-btn:hover:not([data-active="true"]) {
+    color: var(--ng-fg);
   }
 
   .ng-stance-btn:active {
     transform: scale(0.97);
   }
 
+  .ng-stance-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--ng-fg-dim);
+    opacity: 0.55;
+    flex-shrink: 0;
+    transition: background-color 110ms ease, opacity 110ms ease;
+  }
+
   .ng-stance-btn[data-active="true"] {
     background: var(--ng-segment-active);
+    border-color: var(--ng-border-subtle);
     color: var(--ng-fg);
     font-weight: 600;
-    box-shadow: 0 1px 2px var(--ng-drop-shadow-sm);
+    box-shadow: inset 0 1px 0 var(--ng-top-highlight), 0 1px 2px var(--ng-drop-shadow-sm);
+  }
+
+  .ng-stance-btn[data-stance="positive"][data-active="true"] .ng-stance-dot {
+    background: var(--ng-positive);
+    opacity: 1;
+  }
+
+  .ng-stance-btn[data-stance="negative"][data-active="true"] .ng-stance-dot {
+    background: var(--ng-danger);
+    opacity: 1;
+  }
+
+  .ng-community-target {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 10.5px;
+    color: var(--ng-fg-muted);
+    line-height: 1.3;
+    min-width: 0;
+  }
+
+  .ng-community-target-text {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .ng-community-target strong {
+    color: var(--ng-fg);
+    font-weight: 600;
   }
 
   .ng-community-actions {
-    display: flex;
+    display: grid;
+    grid-template-columns: 1fr auto;
     align-items: center;
     gap: 6px;
-    flex-wrap: wrap;
   }
 
   .ng-mini-btn {
@@ -777,9 +829,9 @@ const POPOVER_CSS = `
     align-items: center;
     justify-content: center;
     gap: 5px;
-    height: 27px;
-    padding: 0 9px;
-    border-radius: 6px;
+    height: 29px;
+    padding: 0 10px;
+    border-radius: 7px;
     border: 1px solid var(--ng-border);
     background: var(--ng-input-bg);
     color: var(--ng-fg);
@@ -787,6 +839,7 @@ const POPOVER_CSS = `
     font-weight: 500;
     cursor: pointer;
     text-decoration: none;
+    white-space: nowrap;
     transition: background-color 110ms ease, border-color 110ms ease, transform 90ms ease-out;
   }
 
@@ -809,6 +862,7 @@ const POPOVER_CSS = `
     border-color: transparent;
     color: var(--ng-accent-fg);
     font-weight: 600;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 1px 2px var(--ng-drop-shadow-sm);
   }
 
   .ng-mini-btn.is-primary:hover:not(:disabled) {
@@ -816,8 +870,18 @@ const POPOVER_CSS = `
     border-color: transparent;
   }
 
+  .ng-community-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-top: 7px;
+    border-top: 1px solid var(--ng-border-subtle);
+    font-size: 10.5px;
+    color: var(--ng-fg-muted);
+  }
+
   .ng-community-link {
-    margin-left: auto;
     display: inline-flex;
     align-items: center;
     gap: 4px;
@@ -826,6 +890,7 @@ const POPOVER_CSS = `
     font-size: 11px;
     font-weight: 500;
     border-radius: 4px;
+    white-space: nowrap;
   }
 
   .ng-community-link:hover {
@@ -905,6 +970,7 @@ interface PopoverSelectHandle {
   get disabled(): boolean;
   set disabled(nextDisabled: boolean);
   updateOptionLabel: (value: string, label: string) => void;
+  setOptions: (nextOptions: PopoverSelectOption[], nextValue?: string) => void;
   closeMenu: (restoreFocus?: boolean) => void;
   isMenuOpen: () => boolean;
   addEventListener: (type: 'change', listener: () => void) => void;
@@ -1206,6 +1272,25 @@ function createPopoverSelect(config: {
       const target = options.find((o) => o.value === value);
       if (!target) return;
       target.label = label;
+      syncButtonDisplay();
+      if (isOpen) {
+        buildOptions();
+      }
+    },
+    setOptions(nextOptions: PopoverSelectOption[], nextValue?: string) {
+      options.length = 0;
+      for (const opt of nextOptions) {
+        options.push({ value: opt.value, label: opt.label });
+      }
+      if (nextValue !== undefined && options.some((o) => o.value === nextValue)) {
+        currentValue = nextValue;
+      } else if (!options.some((o) => o.value === currentValue)) {
+        currentValue = options[0]?.value ?? '';
+      }
+      highlightedIndex = Math.max(
+        0,
+        options.findIndex((o) => o.value === currentValue),
+      );
       syncButtonDisplay();
       if (isOpen) {
         buildOptions();
@@ -1559,11 +1644,58 @@ export class InPagePopoverManager {
 
     body.appendChild(statusGroup);
 
-    const defaultCategory: CategoryId =
-      ctx.decision.origin === 'local' &&
-      SELECTABLE_CATEGORIES.some((c) => c.id === ctx.decision.category)
-        ? (ctx.decision.category as CategoryId)
-        : 'ai-synthetic';
+    const NEGATIVE_REPORT_CATEGORIES = SELECTABLE_CATEGORIES.filter(
+      (c) => c.stance === 'negative' || c.id === 'custom',
+    );
+    const POSITIVE_REPORT_OPTIONS: PopoverSelectOption[] = [
+      { value: 'verified-creators', label: 'Verified Creator' },
+      { value: 'verified-education', label: 'Education & Science' },
+      { value: 'topic-match', label: 'Channel Topics Only' },
+    ];
+    const NEGATIVE_REPORT_OPTIONS: PopoverSelectOption[] =
+      NEGATIVE_REPORT_CATEGORIES.map((cat) => ({
+        value: cat.id,
+        label:
+          cat.id === 'scam' || cat.id === 'fake-news'
+            ? `${cat.label} (Local)`
+            : cat.label,
+      }));
+
+    const initialCatMeta = getCategoryMeta(ctx.decision.category);
+    const hasNegativeDecision =
+      initialCatMeta.stance === 'negative' ||
+      ctx.decision.listMatches.some(
+        (m) =>
+          m.listId === 'ai-slop-blocklist' ||
+          m.listId === 'community-warnings' ||
+          m.listId === 'aislist-blocklist',
+      );
+    const hasPositiveDecision =
+      !hasNegativeDecision &&
+      (ctx.decision.action === 'allow' ||
+        initialCatMeta.stance === 'positive' ||
+        ctx.decision.listMatches.some(
+          (m) =>
+            m.listId === 'verified-creators' ||
+            m.listId === 'verified-education',
+        ));
+
+    let activeStance: 'positive' | 'negative' = hasPositiveDecision
+      ? 'positive'
+      : 'negative';
+
+    const initialPositiveValue =
+      ctx.decision.listMatches.some((m) => m.listId === 'verified-education') ||
+      ctx.decision.topics.includes('education') ||
+      ctx.decision.topics.includes('science')
+        ? 'verified-education'
+        : 'verified-creators';
+
+    const initialNegativeValue = NEGATIVE_REPORT_CATEGORIES.some(
+      (c) => c.id === ctx.decision.category,
+    )
+      ? ctx.decision.category
+      : 'ai-synthetic';
 
     const fieldGrid = document.createElement('div');
     fieldGrid.className = 'ng-field-grid';
@@ -1573,15 +1705,22 @@ export class InPagePopoverManager {
     const catLabel = document.createElement('label');
     catLabel.className = 'ng-field-label';
     catLabel.htmlFor = 'ng-pop-category';
-    catLabel.textContent = 'Category';
+    catLabel.textContent =
+      activeStance === 'positive' ? 'Suggestion' : 'Report Reason';
     const catSelect = createPopoverSelect({
       id: 'ng-pop-category',
-      ariaLabel: 'Category',
+      ariaLabel: 'Classification',
       variant: 'form',
       theme: themeName,
       shadow,
-      options: SELECTABLE_CATEGORIES.map((cat) => ({ value: cat.id, label: cat.label })),
-      initialValue: defaultCategory,
+      options:
+        activeStance === 'positive'
+          ? POSITIVE_REPORT_OPTIONS
+          : NEGATIVE_REPORT_OPTIONS,
+      initialValue:
+        activeStance === 'positive'
+          ? initialPositiveValue
+          : initialNegativeValue,
       onBeforeOpen: closeOtherSelects,
     });
     selectHandles.push(catSelect);
@@ -1645,15 +1784,28 @@ export class InPagePopoverManager {
       if (clearBtn) clearBtn.disabled = busy;
     };
 
+    const resolveLocalCategoryForSave = (action: LocalRuleAction): CategoryId => {
+      if (action === 'allow') {
+        return 'verified-independent';
+      }
+      if (activeStance === 'positive') {
+        return catSelect.value === 'verified-creators' ||
+          catSelect.value === 'verified-education'
+          ? action === 'label'
+            ? 'verified-independent'
+            : 'custom'
+          : 'custom';
+      }
+      const val = catSelect.value as CategoryId;
+      return SELECTABLE_CATEGORIES.some((c) => c.id === val) ? val : 'custom';
+    };
+
     const triggerSave = async (action: LocalRuleAction) => {
       if (isSubmitting) return;
       setBusyState(true);
       statusText.textContent = 'Saving...';
       try {
-        const chosenCat: CategoryId =
-          action === 'allow'
-            ? 'verified-independent'
-            : (catSelect.value as CategoryId);
+        const chosenCat = resolveLocalCategoryForSave(action);
         await ctx.onSave({
           ref: ctx.ref,
           action,
@@ -1743,7 +1895,6 @@ export class InPagePopoverManager {
 
     actionsSection.appendChild(segmentedBar);
     body.appendChild(actionsSection);
-    body.appendChild(fieldGrid);
 
     const allObservableSignals: ObservableSignalId[] = [...ctx.decision.observedYppSignals];
     if (ctx.decision.hasPaidPromotion) {
@@ -1767,51 +1918,76 @@ export class InPagePopoverManager {
       ? `https://github.com/${ctx.submissionRepo!.trim()}/issues/new?template=appeal.yml`
       : DEFAULT_APPEAL_ISSUE_URL;
 
-    let activeStance: 'positive' | 'negative' =
-      getCategoryMeta(catSelect.value).stance === 'positive' ||
-      ctx.decision.action === 'allow'
-        ? 'positive'
-        : 'negative';
-
     let suggestLink: HTMLAnchorElement | null = null;
+    let suggestLinkText: Text | null = null;
+    let targetListStrong: HTMLElement | null = null;
+    let targetSuffixText: Text | null = null;
+
     const computeActiveTopics = () => {
       const selectedTopic = topicSelect.value as TopicId | '';
       return selectedTopic ? [selectedTopic] : ctx.decision.topics;
     };
 
-    const computeActiveCategory = () => {
-      const selectedMeta = getCategoryMeta(catSelect.value);
+    const computeSubmissionCategory = () => {
       if (activeStance === 'positive') {
-        return selectedMeta.stance === 'positive'
-          ? catSelect.value
+        return catSelect.value === 'topic-match'
+          ? 'topic-match'
           : 'verified-independent';
       }
-      return selectedMeta.stance === 'positive'
+      return catSelect.value === 'scam' || catSelect.value === 'fake-news'
         ? 'ai-synthetic'
         : catSelect.value;
     };
 
+    const computeTargetList = (activeTopics: TopicId[]) => {
+      if (activeStance === 'positive') {
+        return resolveSubmissionTargetList(
+          catSelect.value,
+          true,
+          activeTopics,
+        );
+      }
+      if (catSelect.value === 'custom') {
+        return 'Community Watchlist & Disputed Claims';
+      }
+      return resolveSubmissionTargetList(
+        catSelect.value,
+        activeTopics.length > 0 || Boolean(ctx.decision.rawYouTubeCategory),
+        activeTopics,
+      );
+    };
+
     const computeSuggestHref = (activeTopics: TopicId[]) => {
-      const activeCategory = computeActiveCategory();
       return buildGitHubSubmissionUrl(firstListSubmission ?? repoBase, ctx.ref, {
         topics: activeTopics,
         yppSignals: allObservableSignals,
         rawYouTubeCategory: ctx.decision.rawYouTubeCategory,
-        category: activeCategory,
-        targetList: resolveSubmissionTargetList(
-          activeCategory,
-          activeTopics.length > 0 || Boolean(ctx.decision.rawYouTubeCategory),
-          activeTopics,
-        ),
+        category: computeSubmissionCategory(),
+        targetList: computeTargetList(activeTopics),
         note: noteInput.value.trim() || undefined,
         template: 'channel-entry.yml',
       });
     };
 
     const syncCommunityLinks = () => {
+      const activeTopics = computeActiveTopics();
+      const targetList = computeTargetList(activeTopics);
       if (suggestLink) {
-        const updatedHref = computeSuggestHref(computeActiveTopics());
+        const updatedHref = computeSuggestHref(activeTopics);
         if (updatedHref) suggestLink.href = updatedHref;
+      }
+      if (suggestLinkText) {
+        suggestLinkText.textContent =
+          activeStance === 'positive' ? 'Suggest on GitHub' : 'Report on GitHub';
+      }
+      if (targetListStrong) {
+        targetListStrong.textContent = targetList;
+      }
+      if (targetSuffixText) {
+        targetSuffixText.textContent =
+          catSelect.value === 'scam' || catSelect.value === 'fake-news'
+            ? ' (Local category only)'
+            : '';
       }
     };
 
@@ -1857,7 +2033,7 @@ export class InPagePopoverManager {
 
       const commTitle = document.createElement('span');
       commTitle.className = 'ng-community-title';
-      commTitle.textContent = 'Community Report';
+      commTitle.textContent = 'Community & Reports';
 
       const stanceGroup = document.createElement('div');
       stanceGroup.className = 'ng-stance-group';
@@ -1867,30 +2043,56 @@ export class InPagePopoverManager {
       const posBtn = document.createElement('button');
       posBtn.type = 'button';
       posBtn.className = 'ng-stance-btn';
-      posBtn.textContent = 'Positive';
+      posBtn.dataset.stance = 'positive';
+      const posDot = document.createElement('span');
+      posDot.className = 'ng-stance-dot';
+      posDot.setAttribute('aria-hidden', 'true');
+      posBtn.append(posDot, document.createTextNode('Positive'));
 
       const negBtn = document.createElement('button');
       negBtn.type = 'button';
       negBtn.className = 'ng-stance-btn';
-      negBtn.textContent = 'Negative';
+      negBtn.dataset.stance = 'negative';
+      const negDot = document.createElement('span');
+      negDot.className = 'ng-stance-dot';
+      negDot.setAttribute('aria-hidden', 'true');
+      negBtn.append(negDot, document.createTextNode('Negative'));
 
-      const syncStanceButtons = () => {
+      let lastPositiveValue = initialPositiveValue;
+      let lastNegativeValue = initialNegativeValue;
+
+      const syncStanceUI = () => {
         posBtn.dataset.active = activeStance === 'positive' ? 'true' : 'false';
+        posBtn.setAttribute(
+          'aria-pressed',
+          activeStance === 'positive' ? 'true' : 'false',
+        );
         negBtn.dataset.active = activeStance === 'negative' ? 'true' : 'false';
+        negBtn.setAttribute(
+          'aria-pressed',
+          activeStance === 'negative' ? 'true' : 'false',
+        );
+        catLabel.textContent =
+          activeStance === 'positive' ? 'Suggestion' : 'Report Reason';
         syncCommunityLinks();
       };
 
       posBtn.addEventListener('click', () => {
-        activeStance = 'positive';
-        catSelect.value = 'verified-independent';
-        syncStanceButtons();
-      });
-      negBtn.addEventListener('click', () => {
-        activeStance = 'negative';
-        if (getCategoryMeta(catSelect.value).stance === 'positive') {
-          catSelect.value = 'ai-synthetic';
+        if (activeStance !== 'positive') {
+          lastNegativeValue = catSelect.value;
+          activeStance = 'positive';
+          catSelect.setOptions(POSITIVE_REPORT_OPTIONS, lastPositiveValue);
         }
-        syncStanceButtons();
+        syncStanceUI();
+      });
+
+      negBtn.addEventListener('click', () => {
+        if (activeStance !== 'negative') {
+          lastPositiveValue = catSelect.value;
+          activeStance = 'negative';
+          catSelect.setOptions(NEGATIVE_REPORT_OPTIONS, lastNegativeValue);
+        }
+        syncStanceUI();
       });
 
       stanceGroup.appendChild(posBtn);
@@ -1898,6 +2100,20 @@ export class InPagePopoverManager {
       commHead.appendChild(commTitle);
       commHead.appendChild(stanceGroup);
       commBox.appendChild(commHead);
+
+      commBox.appendChild(fieldGrid);
+
+      const targetLine = document.createElement('div');
+      targetLine.className = 'ng-community-target';
+      targetLine.appendChild(createPhosphorSvg('tag', 11));
+      const targetTextWrap = document.createElement('span');
+      targetTextWrap.className = 'ng-community-target-text';
+      targetTextWrap.appendChild(document.createTextNode('List: '));
+      targetListStrong = document.createElement('strong');
+      targetSuffixText = document.createTextNode('');
+      targetTextWrap.append(targetListStrong, targetSuffixText);
+      targetLine.appendChild(targetTextWrap);
+      commBox.appendChild(targetLine);
 
       const commActions = document.createElement('div');
       commActions.className = 'ng-community-actions';
@@ -1908,7 +2124,10 @@ export class InPagePopoverManager {
       suggestLink.target = '_blank';
       suggestLink.rel = 'noopener noreferrer';
       suggestLink.appendChild(createPhosphorSvg('git-branch', 12));
-      suggestLink.appendChild(document.createTextNode('Submit on GitHub'));
+      suggestLinkText = document.createTextNode(
+        activeStance === 'positive' ? 'Suggest on GitHub' : 'Report on GitHub',
+      );
+      suggestLink.appendChild(suggestLinkText);
       commActions.appendChild(suggestLink);
 
       const copyJsonBtn = document.createElement('button');
@@ -1921,7 +2140,10 @@ export class InPagePopoverManager {
       copyJsonBtn.addEventListener('click', async () => {
         const snippet = buildChannelSnippetJsonV2(ctx.ref, {
           stance: activeStance,
-          category: computeActiveCategory(),
+          category:
+            activeStance === 'positive'
+              ? computeSubmissionCategory()
+              : catSelect.value,
           topics: computeActiveTopics(),
           signals: allObservableSignals,
           note: noteInput.value.trim() || undefined,
@@ -1939,8 +2161,14 @@ export class InPagePopoverManager {
         }
       });
       commActions.appendChild(copyJsonBtn);
+      commBox.appendChild(commActions);
 
       if (correctionHref && ctx.decision.listMatches.length > 0) {
+        const commFooter = document.createElement('div');
+        commFooter.className = 'ng-community-footer';
+        const footerNote = document.createElement('span');
+        footerNote.textContent =
+          ctx.decision.listMatches[0]?.listName || 'Listed in directory';
         const corrLink = document.createElement('a');
         corrLink.className = 'ng-community-link';
         corrLink.href = correctionHref;
@@ -1949,23 +2177,25 @@ export class InPagePopoverManager {
         corrLink.appendChild(
           document.createTextNode(isAppealList ? 'Appeal / Correction' : 'Correction'),
         );
-        commActions.appendChild(corrLink);
+        corrLink.appendChild(createPhosphorSvg('arrow-square-out', 11));
+        commFooter.append(footerNote, corrLink);
+        commBox.appendChild(commFooter);
       }
 
-      commBox.appendChild(commActions);
       body.appendChild(commBox);
 
       catSelect.addEventListener('change', () => {
-        const stance = getCategoryMeta(catSelect.value).stance;
-        if (stance === 'positive') {
-          activeStance = 'positive';
-        } else if (stance === 'negative') {
-          activeStance = 'negative';
+        if (activeStance === 'positive') {
+          lastPositiveValue = catSelect.value;
+        } else {
+          lastNegativeValue = catSelect.value;
         }
-        syncStanceButtons();
+        syncCommunityLinks();
       });
       noteInput.addEventListener('input', syncCommunityLinks);
-      syncStanceButtons();
+      syncStanceUI();
+    } else {
+      body.appendChild(fieldGrid);
     }
 
     topicSelect.addEventListener('change', async () => {

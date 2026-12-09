@@ -51,6 +51,15 @@ describe('taxonomy, monetization formatting & GitHub deep-links', () => {
   });
 
   it('resolves submission target list labels cleanly', () => {
+    expect(resolveSubmissionTargetList('verified-creators')).toBe(
+      'Verified Creators',
+    );
+    expect(resolveSubmissionTargetList('verified-education')).toBe(
+      'Verified Education & Science',
+    );
+    expect(resolveSubmissionTargetList('topic-match')).toBe(
+      'Channel Topics',
+    );
     expect(resolveSubmissionTargetList('verified-independent')).toBe(
       'Verified Creators',
     );
