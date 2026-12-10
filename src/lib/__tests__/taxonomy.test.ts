@@ -152,6 +152,7 @@ describe('taxonomy, monetization formatting & GitHub deep-links', () => {
 
     expect(url).toBeDefined();
     const parsed = new URL(url!);
+    expect(parsed.searchParams.get('title')).toBe('[Entry] Google for Developers (@GoogleDevelopers)');
     expect(parsed.searchParams.get('channel_id')).toBe('UC_x5XG1OV2P6uZZ5FSM9Ttw');
     expect(parsed.searchParams.get('channel_handle')).toBe('@GoogleDevelopers');
     expect(parsed.searchParams.get('topics')).toBe('technology, programming-ai');
@@ -177,6 +178,7 @@ describe('taxonomy, monetization formatting & GitHub deep-links', () => {
     expect(url).toBeDefined();
     const parsed = new URL(url!);
     expect(parsed.searchParams.get('template')).toBe('appeal.yml');
+    expect(parsed.searchParams.get('title')).toBe('[Appeal] @GoogleDevelopers');
     expect(parsed.searchParams.get('channel_id')).toBe('UC_x5XG1OV2P6uZZ5FSM9Ttw');
     expect(parsed.searchParams.get('topics')).toBe('education');
     expect(parsed.searchParams.get('signals')).toBe('ypp-partner');
@@ -198,6 +200,7 @@ describe('taxonomy, monetization formatting & GitHub deep-links', () => {
     expect(url).toBeDefined();
     const parsed = new URL(url!);
     expect(parsed.searchParams.get('template')).toBe('channel-entry.yml');
+    expect(parsed.searchParams.get('title')).toBe('[Entry] Marques Brownlee (@mkbhd)');
     expect(parsed.searchParams.get('evidence_url')).toBe('https://www.youtube.com/@mkbhd');
     expect(parsed.searchParams.get('topics')).toBe('science');
     expect(parsed.searchParams.get('signals')).toBe('yt-paid-promotion, ypp-shopping');

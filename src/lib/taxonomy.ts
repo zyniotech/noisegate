@@ -414,8 +414,26 @@ export function buildGitHubSubmissionUrl(
       url.searchParams.set('channel_handle', displayHandle);
     }
 
-    if (ref.channelName?.trim()) {
-      url.searchParams.set('channel_name', ref.channelName.trim().slice(0, 120));
+    const cleanChannelName = ref.channelName?.trim().slice(0, 120);
+    if (cleanChannelName) {
+      url.searchParams.set('channel_name', cleanChannelName);
+    }
+
+    const effectiveTemplate = options?.template ?? (url.searchParams.get('template') || undefined);
+    const titlePrefix =
+      effectiveTemplate === 'appeal.yml'
+        ? '[Appeal]'
+        : effectiveTemplate === 'correction.yml'
+          ? '[Correction]'
+          : '[Entry]';
+    const titleSubject =
+      cleanChannelName &&
+      displayHandle &&
+      cleanChannelName.toLowerCase() !== displayHandle.toLowerCase()
+        ? `${cleanChannelName} (${displayHandle})`
+        : cleanChannelName || displayHandle || cid;
+    if (titleSubject) {
+      url.searchParams.set('title', `${titlePrefix} ${titleSubject}`.slice(0, 120));
     }
 
     const vid = extractVideoId(ref.videoId);
